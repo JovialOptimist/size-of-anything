@@ -28,6 +28,13 @@
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
 }
+/* Firefox for Android (from version 150) reports the bottom safe area as if its address bar were at
+   the bottom, even when it's at the top and the page sits above the phone's navigation bar. The
+   value only corrects itself once the page scrolls, which this one never does, so the sheet kept
+   an empty band above the system buttons. Mozilla bug 2057232. -moz-appearance is Firefox-only. */
+@supports (-moz-appearance: none) {
+  :root { --safe-b: 0px; }
+}
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #0e1217;
