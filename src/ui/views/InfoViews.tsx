@@ -114,7 +114,7 @@ export function HelpBody({ go }: { go: (p: HelpPage) => void }) {
       </div>
 
       <div className="help-steps">
-        <div className="step"><span className="step__n">1</span><div><b>Find it</b><p>Search for any place, click one on the map, or grab an object like a blue whale.</p></div></div>
+        <div className="step"><span className="step__n">1</span><div><b>Find it</b><p>Search for any place, pick one on the map, or grab an object like a blue whale.</p></div></div>
         <div className="step"><span className="step__n">2</span><div><b>Drag it</b><p>Grab the round pin and drop it anywhere. It keeps its real size wherever it goes.</p></div></div>
         <div className="step"><span className="step__n">3</span><div><b>Compare it</b><p>Its page shows how it measures up against your other shapes and everyday things.</p></div></div>
       </div>

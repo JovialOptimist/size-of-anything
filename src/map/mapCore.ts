@@ -16,6 +16,7 @@ let map: maplibregl.Map | null = null;
 export const getMap = () => map;
 export const setMapInstance = (m: maplibregl.Map | null) => {
   map = m;
+  paddedYet = false;
   if (import.meta.env.DEV) (window as unknown as { __soaMap: unknown }).__soaMap = m;
 };
 
@@ -160,6 +161,8 @@ export function visibleCenter(): LngLat {
   return [c.lng, c.lat];
 }
 
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 export function fitGeometry(geom: AreaGeometry, opts: { maxZoom?: number; animate?: boolean } = {}) {
   if (!map) return;
   const polys = geom.type === "Polygon" ? [geom.coordinates] : geom.coordinates;
@@ -168,12 +171,148 @@ export function fitGeometry(geom: AreaGeometry, opts: { maxZoom?: number; animat
     for (const [x, y] of p[0]) {
       minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
     }
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  map.fitBounds([[minX, minY], [maxX, maxY]], { padding: 60, maxZoom: opts.maxZoom ?? 18, animate: opts.animate !== false && !reduce, duration: 900 });
+  settlePadding();
+  map.fitBounds([[minX, minY], [maxX, maxY]], { padding: 60, maxZoom: opts.maxZoom ?? 18, animate: opts.animate !== false && !reducedMotion(), duration: 900 });
 }
 
+/** Fly to a point, keeping the zoom, so it lands in the middle of the uncovered map. */
+export function flyToPoint(center: LngLat) {
+  if (!map) return;
+  settlePadding();
+  map.flyTo({ center, animate: !reducedMotion() });
+}
+
+/** Pan just enough that a point sits inside the uncovered part of the map, with some room around it. */
+export function panIntoView(ll: LngLat, margin = 56) {
+  if (!map) return;
+  settlePadding();
+  const p = map.project(ll);
+  const pad = getPad();
+  const c = map.getCanvas();
+  const left = pad.left + margin, right = c.clientWidth - pad.right - margin;
+  const top = pad.top + margin, bottom = c.clientHeight - pad.bottom - margin;
+  const dx = right < left ? 0 : p.x < left ? p.x - left : p.x > right ? p.x - right : 0;
+  const dy = bottom < top ? 0 : p.y < top ? p.y - top : p.y > bottom ? p.y - bottom : 0;
+  if (dx || dy) map.panBy([dx, dy], { animate: !reducedMotion(), duration: 350 });
+}
+
+/**
+ * Zoom around the visible center so a shape this size is easy to see: used for previews, which
+ * sit in the middle of the view. Leaves the zoom alone when the shape is already a sensible size.
+ */
+export function zoomToSuit(geom: AreaGeometry) {
+  if (!map) return;
+  const polys = geom.type === "Polygon" ? [geom.coordinates] : geom.coordinates;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const poly of polys)
+    for (const pt of poly[0]) {
+      const q = map.project(pt as [number, number]);
+      minX = Math.min(minX, q.x); minY = Math.min(minY, q.y); maxX = Math.max(maxX, q.x); maxY = Math.max(maxY, q.y);
+    }
+  const size = Math.max(maxX - minX, maxY - minY);
+  const pad = getPad();
+  const c = map.getCanvas();
+  const avail = Math.min(c.clientWidth - pad.left - pad.right, c.clientHeight - pad.top - pad.bottom);
+  if (!(size > 0) || avail <= 0 || (size >= 28 && size <= avail * 0.9)) return;
+  const zoom = Math.max(1, Math.min(19, map.getZoom() + Math.log2((avail * 0.45) / size)));
+  map.easeTo({ zoom, animate: !reducedMotion(), duration: 500 });
+}
+
+// ---------- the last view, for the next visit ----------
+const VIEW_KEY = "soa-view";
+
+/** Remember where the map was, so a returning visit opens on the shapes rather than the whole world. */
+export function rememberView() {
+  if (!map) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  map.on("moveend", () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (!map) return;
+      const c = map.getCenter();
+      try {
+        localStorage.setItem(VIEW_KEY, JSON.stringify({ c: [+c.lng.toFixed(5), +c.lat.toFixed(5)], z: +map.getZoom().toFixed(2) }));
+      } catch {
+        /* storage unavailable */
+      }
+    }, 500);
+  });
+}
+
+/** Go back to the remembered view. Returns false when there isn't one. */
+export function restoreView(): boolean {
+  if (!map) return false;
+  try {
+    const v = JSON.parse(localStorage.getItem(VIEW_KEY) || "null") as { c?: [number, number]; z?: number } | null;
+    if (!v?.c || typeof v.z !== "number" || !v.c.every(Number.isFinite)) return false;
+    settlePadding();
+    map.jumpTo({ center: v.c, zoom: v.z });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// ---------- padding: how much of the map the panels cover ----------
+export interface Pad { left: number; top: number; right: number; bottom: number }
+
 /** Current map padding with every side defined. */
-export function getPad() {
+export function getPad(): Pad {
   const p: Partial<maplibregl.PaddingOptions> = map?.getPadding() ?? {};
   return { left: p.left ?? 0, top: p.top ?? 0, right: p.right ?? 0, bottom: p.bottom ?? 0 };
+}
+
+const samePad = (a: Pad, b: Pad) => Math.abs(a.left - b.left) < 0.5 && Math.abs(a.top - b.top) < 0.5 && Math.abs(a.right - b.right) < 0.5 && Math.abs(a.bottom - b.bottom) < 0.5;
+
+let wantedPad: Pad | null = null;
+let waitingForCamera = false;
+/** The first padding frames the starting view (its center goes in the middle of the uncovered map). */
+let paddedYet = false;
+
+/**
+ * Change how much of the map the panels cover without moving anything on screen: whatever is in
+ * the middle of the newly uncovered part becomes the map's center. (MapLibre's setPadding keeps
+ * the center coordinate instead, so the map jumps by half the change, and it cancels any camera
+ * animation, so a sheet growing as a page opens would stop the map flying to a new shape.)
+ * While the camera is animating, the change waits for it to finish.
+ */
+export function setMapPadding(pad: Pad) {
+  if (!map) return;
+  wantedPad = pad;
+  if (samePad(getPad(), pad)) return;
+  if (!paddedYet) {
+    paddedYet = true;
+    map.jumpTo({ padding: pad });
+    return;
+  }
+  if (map.isMoving()) {
+    if (!waitingForCamera) {
+      waitingForCamera = true;
+      map.once("moveend", () => {
+        waitingForCamera = false;
+        if (wantedPad) setMapPadding(wantedPad);
+      });
+    }
+    return;
+  }
+  const c = map.getCanvas();
+  const x = pad.left + (c.clientWidth - pad.left - pad.right) / 2;
+  const y = pad.top + (c.clientHeight - pad.top - pad.bottom) / 2;
+  map.jumpTo({ center: map.unproject([x, y]), padding: pad });
+}
+
+/** Where the panels will be for the page that's open now (set by the UI shell). */
+let paddingTarget: (() => Pad) | null = null;
+export function setPaddingSource(fn: (() => Pad) | null) {
+  paddingTarget = fn;
+}
+
+/**
+ * Before moving the camera, cover the map the way the page that's opening will, so the move
+ * lands in the part of the map that stays visible (the sheet only catches up after React renders).
+ */
+export function settlePadding() {
+  if (!map || !paddingTarget) return;
+  if (map.isMoving()) map.stop();
+  setMapPadding(paddingTarget());
 }

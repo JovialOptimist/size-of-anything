@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Search, Loader2, X, Plus, MapPinned } from "lucide-react";
 import { useUI, announce } from "../../state/ui";
 import { useSearch } from "../../state/search";
-import { useSettings } from "../../state/settings";
+import { useMediaQuery, useSettings } from "../../state/settings";
 import { fetchOutline, searchPlaces, suggestPlaces, ServiceError, type Outline, type PlaceResult } from "../../geo/services";
 import { OBJECTS, type RefObject } from "../../objects/registry";
 import { formatArea, formatAreaSecondary } from "../../geo/format";
@@ -42,6 +42,8 @@ export default function SearchView() {
   const recent = useUI((s) => s.recent);
   const rememberRecent = useSettings((s) => s.rememberRecent);
   const units = useSettings((s) => s.units);
+  // Touch screens: no Enter key to mention.
+  const coarse = useMediaQuery("(pointer: coarse)");
   const swatch = useSwatch();
   const input = useRef<HTMLInputElement>(null);
   const abort = useRef<AbortController | null>(null);
@@ -192,8 +194,8 @@ export default function SearchView() {
               return (
                 <button key="osm" id={`opt-${i}`} role="option" aria-selected={i === active} type="button" className="row" onClick={() => choose(it)} onMouseEnter={() => setActive(i)}>
                   <span className="row__ico"><Search size={17} /></span>
-                  <span className="row__main"><b>Search OpenStreetMap for “{q.trim()}”</b><small>Press Enter to see every match</small></span>
-                  <span className="row__end">↵</span>
+                  <span className="row__main"><b>Search OpenStreetMap for “{q.trim()}”</b><small key={coarse ? "tap" : "key"}>{coarse ? "See every match" : "Press Enter to see every match"}</small></span>
+                  <span className="row__end">{coarse ? null : "↵"}</span>
                 </button>
               );
             }

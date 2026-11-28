@@ -8,6 +8,7 @@ import { useShapes } from "../state/shapes";
 import { FILL_OPACITY, useIsDark, useSettings } from "../state/settings";
 import { useUI } from "../state/ui";
 import { mapClickHandler } from "./modeHandlers";
+import { openShape } from "../ui/actions";
 
 
 export default function MapView({ onReady }: { onReady?: () => void }) {
@@ -116,8 +117,7 @@ function wireEvents(m: maplibregl.Map) {
     const id = topShapeAt(e.point);
     const shapes = useShapes.getState();
     if (id) {
-      shapes.select(id);
-      ui.go({ name: "detail", id });
+      openShape(id);
     } else if (shapes.selectedId || ui.stack[ui.stack.length - 1].name === "detail") {
       // Clicking empty map deselects and closes the shape's page, like its X. (Going "back"
       // could land on another shape's page, or the search the shape came from.)

@@ -91,6 +91,9 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 .tool[aria-pressed="true"] { background: color-mix(in oklch, var(--c) 30%, var(--surface)); box-shadow: inset 0 0 0 2px color-mix(in oklch, var(--c) 70%, var(--surface)); }
 
 .panel__scroll { flex: 1; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 0 16px 20px; }
+/* A page's main button, kept in view below its scrolling part. */
+.panel__foot { flex: none; padding: 10px 16px 12px; border-top: 1px solid var(--border); background: var(--surface); }
+.btn__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Bottom sheet (phones) */
 .sheet {
@@ -104,6 +107,10 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 .sheet__grab { display: grid; place-items: center; height: 26px; flex: none; cursor: grab; border: 0; background: none; width: 100%; }
 .sheet__grab::before { content: ""; width: 40px; height: 5px; border-radius: 99px; background: var(--border-strong); opacity: 0.6; }
 .sheet .panel__scroll { touch-action: pan-y; }
+/* Until the sheet is full height, sliding a finger up or down resizes it (see Sheet in Shell.tsx)
+   instead of scrolling the page inside; rows of chips still scroll sideways. */
+.sheet:not(.sheet--full) .panel__scroll { touch-action: none; }
+.sheet:not(.sheet--full) .chips--scroll { touch-action: pan-x; }
 
 /* Full-screen search on phones */
 .fullsearch { position: absolute; inset: 0; z-index: 40; background: var(--surface); display: flex; flex-direction: column; padding-top: var(--safe-t); animation: rise 180ms ease-out; }
@@ -112,6 +119,8 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 /* ============ Panel parts ============ */
 .ph { display: flex; align-items: center; gap: 8px; padding: 14px 14px 10px; flex: none; }
 .ph--close { padding-left: 20px; }
+.ph__seg { flex: 1; min-width: 0; }
+.draw-bar { display: grid; gap: 8px; }
 .ph__title { font-family: var(--display); font-weight: 800; font-size: 20px; letter-spacing: -0.01em; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .iconbtn { width: 40px; height: 40px; border-radius: 50%; border: 0; background: transparent; display: inline-grid; place-items: center; color: var(--text); flex: none; }
 .iconbtn:hover { background: var(--surface-2); }
@@ -125,6 +134,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 767px) { .chips--scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; } }
+.chips__label { align-self: center; flex: none; font-size: 11.5px; font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); padding: 0 2px 0 4px; }
 .chip { display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: 99px; padding: 8px 14px; min-height: 38px; font-weight: 600; font-size: 13.5px; background: var(--surface-2); white-space: nowrap; }
 .chip:hover { background: var(--surface-3); }
 .chip.is-on { background: var(--accent); color: var(--on-accent); }
@@ -334,6 +344,7 @@ button.srow:hover { background: var(--surface-2); }
 .help-keys dd { margin: 0; color: var(--text-muted); }
 .dialog__body { overflow-y: auto; overscroll-behavior: contain; margin: 0 -20px; padding: 0 20px; }
 .layers-pop h3 { margin: 0; font-family: var(--display); font-size: 17px; }
+.layers-pop--sheet { position: absolute; z-index: 51; left: 12px; right: 12px; bottom: calc(12px + var(--safe-b)); width: auto; animation: rise 180ms ease-out; }
 .layer-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .layer-opt { border: 0; background: transparent; display: grid; justify-items: center; gap: 4px; font-size: 12px; font-weight: 650; padding: 4px; border-radius: 12px; }
 .layer-opt .layers-btn__thumb { width: 64px; height: 48px; border: 3px solid transparent; }
@@ -367,6 +378,18 @@ button.srow:hover { background: var(--surface-2); }
 .portal { position: absolute; left: 0; top: 0; width: 38px; height: 38px; margin: -19px 0 0 -19px; padding: 0; border-radius: 50%; border: 2.5px solid #fff; background: var(--c); color: #fff; display: grid; place-items: center; box-shadow: var(--shadow-2); }
 .portal__arrow { position: absolute; inset: -8px; pointer-events: none; }
 .portal__arrow::after { content: ""; position: absolute; right: -2px; top: 50%; margin-top: -6px; border: 6px solid transparent; border-left: 8px solid var(--c); }
+
+/* Fingers need bigger targets than these handles look: an invisible ring around each one
+   (about 48px across) catches a touch that lands just outside it. */
+@media (pointer: coarse) {
+  .pin::before, .rot-handle::before, .portal::before { content: ""; position: absolute; border-radius: 50%; }
+  .pin::before { inset: -9px; }
+  .pin-wrap.is-selected .pin::before { inset: -6px; }
+  .rot-handle::before { inset: -9px; }
+  .portal::before { inset: -5px; }
+  .swatches { grid-template-columns: repeat(5, 40px); gap: 12px; }
+  .history button { width: 44px; height: 44px; }
+}
 
 /* Crosshair for pick / draw points */
 .crosshair { position: absolute; z-index: 12; pointer-events: none; width: 56px; height: 56px; margin: -28px 0 0 -28px; }
@@ -422,7 +445,8 @@ button.srow:hover { background: var(--surface-2); }
   .ctl-top { top: calc(12px + var(--safe-t)); right: 12px; }
   .ctl-right { right: 12px; }
   .zoom { display: none; }
-  .layers-pop { right: 0; bottom: 60px; }
+  /* The map credits have to stay visible: just above the sheet, on the left, clear of the buttons on the right. */
+  .map .maplibregl-ctrl-bottom-right { left: 0; right: auto; bottom: var(--sheet-h, 196px); transition: bottom 260ms cubic-bezier(.2,.8,.2,1); }
 }
 
 /* Comparison card */
@@ -456,4 +480,7 @@ button.srow:hover { background: var(--surface-2); }
 .detail-head__text { min-width: 0; }
 .detail-head__sub { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 0; }
 .detail-head .name-input { font-size: 21px; }
+.name-row { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.name-text { margin: 0; min-width: 0; font-family: var(--display); font-weight: 800; font-size: 21px; line-height: 1.25; letter-spacing: -0.01em; padding: 4px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.iconbtn--sm { width: 36px; height: 36px; color: var(--text-muted); }
 .panel__scroll > .bigarea { margin: 2px 0 12px; }

@@ -19,7 +19,9 @@ export default function HomeView() {
         <Search size={18} className="muted" aria-hidden="true" />
       </div>
       <div className="panel__scroll">
-        {shapes.length > 0 && (
+        {/* The sheet opens small, so this row is the first thing under the search box: your shapes,
+            or (on an empty map) the examples, so a first visit has something to tap right away. */}
+        {shapes.length > 0 ? (
           <div className="chips chips--scroll" style={{ margin: "2px 0 12px" }} aria-label="Shapes on the map">
             {[...shapes].reverse().map((s) => (
               <button key={s.id} type="button" className="chip" style={{ ["--c" as string]: swatch(s.slot) }} onClick={() => {
@@ -28,6 +30,15 @@ export default function HomeView() {
                 revealShape(s.id);
               }}>
                 <span className="sw" /> {s.name}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="chips chips--scroll" style={{ margin: "2px 0 12px" }} role="group" aria-labelledby="try-label">
+            <span id="try-label" className="chips__label">Try</span>
+            {TRY.map((t, i) => (
+              <button key={t.label} type="button" className="chip chip--tint" style={{ ["--c" as string]: swatch(t.tint) }} onClick={() => runTry(i)}>
+                {t.label}
               </button>
             ))}
           </div>
@@ -49,13 +60,7 @@ export default function HomeView() {
             <EmptyArt />
             <h3>What do you want to compare?</h3>
             <p>Find any place on Earth, then drag it anywhere else. It keeps its true size wherever it goes.</p>
-            <div className="chips" style={{ justifyContent: "center" }}>
-              {TRY.map((t, i) => (
-                <button key={t.label} type="button" className="chip chip--tint" style={{ ["--c" as string]: swatch(t.tint) }} onClick={() => runTry(i)}>
-                  {t.label}
-                </button>
-              ))}
-            </div>
+            <button type="button" className="linkbtn" onClick={() => ui.set({ helpPage: "about" })}>About this site</button>
           </div>
         ) : (
           <>

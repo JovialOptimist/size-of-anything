@@ -6,7 +6,7 @@
 import { useEffect, useReducer, type WheelEvent as ReactWheelEvent } from "react";
 import { flushSync } from "react-dom";
 import { RotateCw, RotateCcw, Copy, Trash2, PanelLeftOpen } from "lucide-react";
-import { getMap, getPad, shapePaint } from "./mapCore";
+import { flyToPoint, getMap, getPad, shapePaint } from "./mapCore";
 import { startMove, startRotate, useLive, rotateBy, getDragLocal } from "./interaction";
 import { setPinHover } from "./hover";
 import { pinAt, pinPoint, shapeBBox } from "./pins";
@@ -15,7 +15,7 @@ import { useShapes, type Shape } from "../state/shapes";
 import { FILL_OPACITY, useIsDark, useSettings } from "../state/settings";
 import { useUI } from "../state/ui";
 import { ShapeIcon } from "../ui/icons";
-import { duplicateShape, deleteShape } from "../ui/actions";
+import { duplicateShape, deleteShape, openShape } from "../ui/actions";
 import { place, type LngLat } from "../geo/geometry";
 
 /**
@@ -154,6 +154,27 @@ export default function Overlays() {
 
   const sel = items.find((i) => i.s.id === selectedId && inView(i.p));
 
+  // Off-screen shapes get a portal on the edge, pointing at them. Shapes in the same direction
+  // would share a spot (only the top one could be tapped), so later ones step along the edge.
+  const spots = new Map<string, Spot>();
+  if (mode === "browse") {
+    const placedSpots: Spot[] = [];
+    for (const it of items) {
+      if (inView(it.p)) continue;
+      const spot = portalSpot(it.p, view, obstacles);
+      const free = (x: number, y: number) => !placedSpots.some((o) => Math.hypot(o.x - x, o.y - y) < PORTAL_GAP);
+      const { box } = spot;
+      for (let k = 1; k <= 8 && !free(spot.x, spot.y); k++) {
+        const d = k * PORTAL_GAP;
+        const options: [number, number][] = spot.onSide ? [[spot.x, spot.y + d], [spot.x, spot.y - d]] : [[spot.x + d, spot.y], [spot.x - d, spot.y]];
+        const ok = options.find(([x, y]) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom && free(x, y));
+        if (ok) [spot.x, spot.y] = ok;
+      }
+      placedSpots.push(spot);
+      spots.set(it.s.id, spot);
+    }
+  }
+
   // While a shape is being moved or rotated, draw it here, in step with its pin.
   const dragLocal = live.id ? getDragLocal() : null;
   const dragShape = live.id ? shapes.find((x) => x.id === live.id) : undefined;
@@ -185,8 +206,8 @@ export default function Overlays() {
         const selected = s.id === selectedId;
         const color = shapeColor(s.slot, darkMap);
         if (!inView(p)) {
-          if (mode !== "browse") return null;
-          return <Portal key={s.id} s={s} p={p} view={view} obstacles={obstacles} color={color} />;
+          const spot = spots.get(s.id);
+          return spot ? <Portal key={s.id} s={s} spot={spot} color={color} /> : null;
         }
         return (
           <div key={s.id} className={`pin-wrap${selected ? " is-selected" : ""}`} style={{ transform: `translate(${p.x}px, ${p.y}px)`, ["--c" as string]: color }}>
@@ -199,10 +220,7 @@ export default function Overlays() {
               onPointerDown={(e) => {
                 if (e.button !== 0) return;
                 e.preventDefault();
-                startMove(s.id, e.clientX, e.clientY, () => {
-                  useShapes.getState().select(s.id);
-                  useUI.getState().go({ name: "detail", id: s.id });
-                });
+                startMove(s.id, e.clientX, e.clientY, () => openShape(s.id));
               }}
             >
               <ShapeIcon icon={s.icon} size={selected ? 18 : 14} strokeWidth={2.4} />
@@ -278,8 +296,13 @@ function visibleArea(container: HTMLElement, W: number, H: number, pad: Box): { 
   return { view, obstacles };
 }
 
-function Portal({ s, p, view, obstacles, color }: { s: Shape; p: { x: number; y: number }; view: Box; obstacles: Box[]; color: string }) {
-  // Point toward the shape from the middle of the visible map, stopping just inside its edge.
+/** Portals closer than this would overlap (they're 38px, with a bigger touch area on phones). */
+const PORTAL_GAP = 46;
+
+interface Spot { x: number; y: number; angle: number; onSide: boolean; box: Box }
+
+/** Where a portal goes: toward the shape from the middle of the visible map, just inside its edge. */
+function portalSpot(p: { x: number; y: number }, view: Box, obstacles: Box[]): Spot {
   const M = 28;
   const box = { left: view.left + M, top: view.top + M, right: view.right - M, bottom: view.bottom - M };
   const cx = (box.left + box.right) / 2, cy = (box.top + box.bottom) / 2;
@@ -299,7 +322,11 @@ function Portal({ s, p, view, obstacles, color }: { s: Shape; p: { x: number; y:
       x = (Math.abs(x - l) < Math.abs(x - r) && l > box.left) || r > box.right ? l : r;
     }
   }
-  const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+  return { x, y, angle: (Math.atan2(dy, dx) * 180) / Math.PI, onSide, box };
+}
+
+function Portal({ s, spot, color }: { s: Shape; spot: Spot; color: string }) {
+  const { x, y, angle } = spot;
   return (
     <button
       type="button"
@@ -308,10 +335,10 @@ function Portal({ s, p, view, obstacles, color }: { s: Shape; p: { x: number; y:
       title={`${s.name}: off screen. Click to go there.`}
       aria-label={`Go to ${s.name}`}
       onClick={() => {
-        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        getMap()?.flyTo({ center: pinPoint(s), animate: !reduce });
+        // Open the page first, so the flight lands in the part of the map its panel leaves visible.
         useShapes.getState().select(s.id);
         useUI.getState().go({ name: "detail", id: s.id });
+        flyToPoint(pinPoint(s));
       }}
     >
       <span className="portal__arrow" style={{ transform: `rotate(${angle}deg)` }} />

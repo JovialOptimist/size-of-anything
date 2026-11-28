@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { RotateCcw, Copy, Trash2, ExternalLink, Scaling, X, ChevronLeft, ChevronRight, Globe, TrianglesCenterlineDashedHorizontal, TrianglesCenterlineDashedVertical } from "lucide-react";
+import { RotateCcw, Copy, Trash2, ExternalLink, Scaling, X, ChevronLeft, ChevronRight, Globe, Pencil, TrianglesCenterlineDashedHorizontal, TrianglesCenterlineDashedVertical } from "lucide-react";
 import { useShapes, shapeArea } from "../../state/shapes";
-import { useSettings } from "../../state/settings";
+import { useMediaQuery, useSettings } from "../../state/settings";
 import { useUI, announce } from "../../state/ui";
 import { toast } from "../../state/toasts";
 import { formatArea, formatAreaSecondary, formatRatio, approx, formatInput, parseNumber, FAMILIAR } from "../../geo/format";
@@ -14,7 +14,7 @@ import SatelliteSnapshot from "../SatelliteSnapshot";
 import type { Shape } from "../../state/shapes";
 import { deleteShape, duplicateShape } from "../actions";
 import { ShapeIcon } from "../icons";
-import { useSwatch } from "../hooks";
+import { useIsDesktop, useSwatch } from "../hooks";
 import { useIsDark } from "../../state/settings";
 import { Literal } from "../Literal";
 
@@ -41,9 +41,17 @@ export default function DetailView({ id }: { id: string }) {
   const isDark = useIsDark();
   const [name, setName] = useState(s?.name ?? "");
   const [exact, setExact] = useState(false);
+  const desktop = useIsDesktop();
+  // On touch screens the name is plain text with a Rename button, so a tap near the title
+  // doesn't bring up the keyboard. With a mouse it's an always-editable field, as before.
+  const coarse = useMediaQuery("(pointer: coarse)");
+  const [renaming, setRenaming] = useState(false);
 
   useEffect(() => setName(s?.name ?? ""), [s?.name]);
-  useEffect(() => setExact(false), [id]);
+  useEffect(() => {
+    setExact(false);
+    setRenaming(false);
+  }, [id]);
   // If the shape goes away (undo, delete elsewhere), leave its page.
   useEffect(() => {
     if (!s) useUI.getState().home();
@@ -66,17 +74,30 @@ export default function DetailView({ id }: { id: string }) {
       <header className="detail-head" style={{ ["--c" as string]: swatch(s.slot) }}>
         <span className="detail-icon"><ShapeIcon icon={s.icon} size={24} /></span>
         <div className="detail-head__text">
-          <input
-            className="name-input"
-            value={name}
-            aria-label="Name"
-            onChange={(e) => setName(e.target.value)}
-            onBlur={commitName}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-              if (e.key === "Escape") setName(s.name);
-            }}
-          />
+          {coarse && !renaming ? (
+            <div className="name-row">
+              <h2 className="name-text" translate="no">{s.name}</h2>
+              <button type="button" className="iconbtn iconbtn--sm" aria-label={`Rename ${s.name}`} onClick={() => setRenaming(true)}><Pencil size={16} /></button>
+            </div>
+          ) : (
+            <input
+              className="name-input"
+              value={name}
+              aria-label="Name"
+              autoFocus={renaming}
+              onFocus={(e) => renaming && e.target.select()}
+              onChange={(e) => setName(e.target.value)}
+              onBlur={() => {
+                commitName();
+                setRenaming(false);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                if (e.key === "Escape") setName(s.name);
+              }}
+              enterKeyHint="done"
+            />
+          )}
           <div className="muted detail-head__sub">{[s.type, s.locality].filter(Boolean).join(" · ")}</div>
         </div>
         <button type="button" className="iconbtn" aria-label="Close" onClick={close}><X size={20} /></button>
@@ -90,8 +111,11 @@ export default function DetailView({ id }: { id: string }) {
           </small>
         </div>
 
+        {/* On a phone the sheet opens at half height: the comparison, the point of the page,
+            goes above the photo so it's in view without scrolling. */}
+        {!desktop && <Compare s={s} shapes={shapes} area={area} />}
         <Picture s={s} />
-        <Compare s={s} shapes={shapes} area={area} />
+        {desktop && <Compare s={s} shapes={shapes} area={area} />}
 
         <div className="sec"><span>Shape</span></div>
         <div className="actions actions--3">

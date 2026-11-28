@@ -14,6 +14,13 @@ export type HelpPage = "help" | "about" | "feedback";
 
 export type Mode = "browse" | "pick" | "draw-lasso" | "draw-points";
 
+export type SheetSnap = "peek" | "half" | "full";
+
+/** How tall the phone sheet opens for each page. */
+export const SNAP_FOR: Record<Route["name"], SheetSnap> = {
+  home: "peek", search: "full", detail: "half", create: "half", objects: "full", pick: "half", draw: "peek",
+};
+
 export interface RecentItem extends PlaceResult {
   area?: number;
 }
@@ -29,7 +36,7 @@ interface UIState {
   helpPage: HelpPage | null;
   /** The "new version / old version" dialog. */
   versionOpen: boolean;
-  sheetSnap: "peek" | "half" | "full";
+  sheetSnap: SheetSnap;
   announce: string;
   recent: RecentItem[];
   go: (r: Route) => void;
@@ -48,6 +55,17 @@ const loadRecent = (): RecentItem[] => {
   }
 };
 
+/**
+ * A new stack, and the sheet height that goes with its page. The height is set here, in the same
+ * update, so anything that moves the map straight after navigating already knows how much of the
+ * map the sheet will cover. Staying on the same kind of page keeps whatever height the person chose.
+ */
+const withStack = (s: UIState, stack: Route[]) => {
+  const was = s.stack[s.stack.length - 1].name;
+  const now = stack[stack.length - 1].name;
+  return was === now ? { stack } : { stack, sheetSnap: SNAP_FOR[now] };
+};
+
 export const useUI = create<UIState>((set, get) => ({
   stack: [{ name: "home" }],
   mode: "browse",
@@ -59,9 +77,9 @@ export const useUI = create<UIState>((set, get) => ({
   sheetSnap: "peek",
   announce: "",
   recent: loadRecent(),
-  go: (r) => set((s) => ({ stack: s.stack[s.stack.length - 1].name === r.name && r.name !== "detail" ? s.stack : [...s.stack.filter((x) => x.name !== r.name || r.name === "home"), r] })),
-  back: () => set((s) => ({ stack: s.stack.length > 1 ? s.stack.slice(0, -1) : s.stack })),
-  home: () => set({ stack: [{ name: "home" }] }),
+  go: (r) => set((s) => (s.stack[s.stack.length - 1].name === r.name && r.name !== "detail" ? {} : withStack(s, [...s.stack.filter((x) => x.name !== r.name || r.name === "home"), r]))),
+  back: () => set((s) => (s.stack.length > 1 ? withStack(s, s.stack.slice(0, -1)) : {})),
+  home: () => set((s) => withStack(s, [{ name: "home" }])),
   setMode: (m) => set({ mode: m }),
   set: (patch) => set(patch),
   pushRecent: (r) => {

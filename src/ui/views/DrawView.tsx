@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { Undo2, Check, X, Plus } from "lucide-react";
+import { Undo2, Check, Plus, ArrowLeft } from "lucide-react";
 import { useDraft } from "../../state/draft";
 import { useDrawing } from "../../state/drawing";
 import { useUI } from "../../state/ui";
@@ -10,7 +10,6 @@ import { mapClickHandler } from "../../map/modeHandlers";
 import { closeRing, geometryArea } from "../../geo/geometry";
 import { formatArea, familiarComparisons, approx } from "../../geo/format";
 import { Literal } from "../Literal";
-import { ViewHeader } from "./common";
 import { finishDrawing } from "../drawing";
 
 export default function DrawView() {
@@ -63,30 +62,33 @@ export default function DrawView() {
     useUI.getState().back();
   };
 
+  // Compact, because the map needs the room while drawing (on a phone the sheet stays small):
+  // the tool switch sits in the header beside Back, which also cancels.
   return (
     <>
-      <ViewHeader title={mode === "lasso" ? "Lasso" : "Corners"} onBack={cancel} />
-      <div className="panel__scroll stack">
-        <div className="seg" role="group" aria-label="Drawing tool">
+      <header className="ph">
+        <button type="button" className="iconbtn" onClick={cancel} aria-label="Cancel drawing"><ArrowLeft size={20} /></button>
+        <div className="seg ph__seg" role="group" aria-label="Drawing tool">
           <button type="button" aria-pressed={mode === "lasso"} onClick={() => useDraft.getState().set({ drawMode: "lasso" })}>Lasso</button>
           <button type="button" aria-pressed={mode === "points"} onClick={() => useDraft.getState().set({ drawMode: "points" })}>Corners</button>
         </div>
+      </header>
+      <div className="panel__scroll stack">
         {mode === "lasso" ? (
-          <p style={{ margin: 0 }}>Press and drag on the map to draw around something. Let go to finish. Two fingers or the scroll wheel still move the map.</p>
+          <p style={{ margin: 0 }}>Draw around something with one finger (or the mouse) and let go to finish. Two fingers or the scroll wheel move the map.</p>
         ) : (
           <>
-            <p style={{ margin: 0 }}>Tap or click each corner. Tap the first corner again (or press Done) to close the shape. Drag the map to pan as usual.</p>
-            <div className="card" aria-live="polite">
-              <span className="readout" key={points.length === 1 ? "one" : "many"}><Literal>{`${points.length} `}</Literal>{points.length === 1 ? "corner" : "corners"}</span>
-              {area > 0 && <span className="readout"><Literal>{` · ${formatArea(area, units)}`}</Literal>{fam && <span key={fam.label}><Literal>{` · ${approx(fam.count)} `}</Literal>{fam.label}</span>}</span>}
-            </div>
-            <div className="btnrow">
-              <button type="button" className="btn btn--sm" onClick={() => useDrawing.getState().set({ points: [...points, visibleCenter()] })}><Plus size={16} /> Add point at crosshair</button>
-              <button type="button" className="btn btn--sm" disabled={!points.length} onClick={() => useDrawing.getState().set({ points: points.slice(0, -1) })}><Undo2 size={16} /> Undo</button>
-            </div>
-            <div className="btnrow">
-              <button type="button" className="btn btn--primary" disabled={points.length < 3} onClick={() => { if (!finishDrawing(points)) toast({ text: "That shape is too small. Try spreading the corners out.", tone: "error" }); }}><Check size={18} /> Done</button>
-              <button type="button" className="btn" onClick={cancel}><X size={18} /> Cancel</button>
+            <p style={{ margin: 0 }}>Tap each corner. Tap the first one again, or press Done, to close the shape.</p>
+            <div className="draw-bar">
+              <span className="readout" aria-live="polite">
+                <span key={points.length === 1 ? "one" : "many"}><Literal>{`${points.length} `}</Literal>{points.length === 1 ? "corner" : "corners"}</span>
+                {area > 0 && <span><Literal>{` · ${formatArea(area, units)}`}</Literal>{fam && <span key={fam.label}><Literal>{` · ${approx(fam.count)} `}</Literal>{fam.label}</span>}</span>}
+              </span>
+              <div className="btnrow">
+                <button type="button" className="btn btn--sm" onClick={() => useDrawing.getState().set({ points: [...points, visibleCenter()] })} title="Add a corner where the crosshair is"><Plus size={16} /> At crosshair</button>
+                <button type="button" className="btn btn--sm" disabled={!points.length} onClick={() => useDrawing.getState().set({ points: points.slice(0, -1) })}><Undo2 size={16} /> Undo</button>
+                <button type="button" className="btn btn--primary btn--sm" disabled={points.length < 3} onClick={() => { if (!finishDrawing(points)) toast({ text: "That shape is too small. Try spreading the corners out.", tone: "error" }); }}><Check size={16} /> Done</button>
+              </div>
             </div>
           </>
         )}

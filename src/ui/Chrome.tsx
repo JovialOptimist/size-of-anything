@@ -1,5 +1,5 @@
 /** Map controls, share dialog, toasts, live region and keyboard shortcuts. */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Undo2, Redo2, Share2, CircleHelp, LocateFixed, Plus, Minus, Link, Check, X, Settings, ArrowLeft } from "lucide-react";
 import { useUI } from "../state/ui";
 import { useSettings, useIsDark, type Basemap } from "../state/settings";
@@ -11,6 +11,7 @@ import { useIsDesktop } from "./hooks";
 import { undo, redo } from "./actions";
 import { Seg, US, SettingsBody, HelpBody, AboutBody, FeedbackBody } from "./views/InfoViews";
 import { OLD_VERSION_URL } from "../config";
+import { VERSION_SEEN_KEY, closeVersionDialog } from "./versionPrompt";
 import { track, useStats } from "../analytics";
 
 export function MapControls() {
@@ -42,7 +43,7 @@ export function MapControls() {
             <span className={`layers-btn__thumb ${thumb}`} />
             Layers
           </button>
-          {layersOpen && <LayersPopover />}
+          {layersOpen && desktop && <LayersPopover />}
         </div>
         <button type="button" className="round" aria-label="Go to my location" onClick={() => {
           navigator.geolocation?.getCurrentPosition(
@@ -57,18 +58,38 @@ export function MapControls() {
           </div>
         )}
       </div>
+      {/* On a phone the layers open as a card along the bottom, over the sheet, like a dialog: the
+          popover beside the button could run off the top of the screen when the sheet is tall,
+          and a tap outside should close it rather than act on the map underneath. */}
+      {layersOpen && !desktop && (
+        <>
+          <div className="scrim" onClick={() => useUI.getState().set({ layersOpen: false })} />
+          <LayersPopover sheet />
+        </>
+      )}
     </>
   );
 }
 
-function LayersPopover() {
+function LayersPopover({ sheet = false }: { sheet?: boolean }) {
   const s = useSettings();
   const isDark = useIsDark();
+  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const close = (e: KeyboardEvent) => e.key === "Escape" && useUI.getState().set({ layersOpen: false });
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, []);
+    const close = () => useUI.getState().set({ layersOpen: false });
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    // Beside the button, a press anywhere else closes it (the phone card has its own scrim).
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Element;
+      if (!sheet && !ref.current?.contains(t) && !t.closest?.(".layers-btn")) close();
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onDown, true);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onDown, true);
+    };
+  }, [sheet]);
   // Tracked here, where people pick layers, so "Reset settings" isn't counted as a layer change.
   const pickBasemap = (b: Basemap) => {
     if (s.basemap !== b) track("change_layer", { layer: b });
@@ -79,7 +100,7 @@ function LayersPopover() {
     s.set("globe", !s.globe);
   };
   return (
-    <div className="layers-pop" role="dialog" aria-label="Map layers">
+    <div ref={ref} className={`layers-pop${sheet ? " layers-pop--sheet" : ""}`} role="dialog" aria-label="Map layers" aria-modal={sheet || undefined}>
       <div className="inline" style={{ justifyContent: "space-between" }}>
         <h3>Map layers</h3>
         <button type="button" className="iconbtn" aria-label="Close" onClick={() => useUI.getState().set({ layersOpen: false })}><X size={18} /></button>
@@ -150,7 +171,6 @@ export function HelpDialog() {
   );
 }
 
-const VERSION_SEEN_KEY = "soa-version-prompt-seen";
 /** Things the old version saved in this browser: if any are here, this person has used it. */
 const OLD_VERSION_KEYS = ["sizeOfAnything_history", "sizeOfAnything_dismissedMessages", "openedShare", "theme"];
 
@@ -171,14 +191,7 @@ export function VersionDialog() {
     return () => clearTimeout(t);
   }, []);
   if (!open) return null;
-  const close = () => {
-    try {
-      localStorage.setItem(VERSION_SEEN_KEY, "1");
-    } catch {
-      /* ignore */
-    }
-    useUI.getState().set({ versionOpen: false });
-  };
+  const close = closeVersionDialog;
   return (
     <>
       <div className="scrim" onClick={close} />
@@ -205,6 +218,10 @@ export function ShareDialog() {
   const open = useUI((s) => s.shareOpen);
   const shapes = useShapes((s) => s.shapes);
   const [copied, setCopied] = useState(false);
+  // However it closed (its X, the scrim, the back button), the next opening starts fresh.
+  useEffect(() => {
+    if (!open) setCopied(false);
+  }, [open]);
   if (!open) return null;
   const url = shareUrl();
   const title = shareTitle();

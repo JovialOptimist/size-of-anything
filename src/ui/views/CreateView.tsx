@@ -5,7 +5,7 @@ import { useShapes } from "../../state/shapes";
 import { useIsDark, useSettings } from "../../state/settings";
 import { useUI } from "../../state/ui";
 import { PALETTE } from "../../map/palette";
-import { getMap, setPreview, visibleCenter } from "../../map/mapCore";
+import { getMap, setPreview, visibleCenter, zoomToSuit } from "../../map/mapCore";
 import { geometryArea, localFromMeters, place } from "../../geo/geometry";
 import { formatArea, formatAreaSecondary, formatLength, parseNumber } from "../../geo/format";
 import { Literal } from "../Literal";
@@ -121,6 +121,15 @@ export default function CreateView() {
     };
   }, [d.tab, JSON.stringify("error" in result ? null : result.meters)]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A preview a few pixels across (or bigger than the screen) isn't much of a preview: once the
+  // size settles, zoom so it's comfortably visible. The pause lets someone finish typing first.
+  useEffect(() => {
+    if (d.tab !== "shape" || "error" in result) return;
+    const local = localFromMeters(result.meters);
+    const t = setTimeout(() => getMap() && zoomToSuit(place(local, visibleCenter())), 600);
+    return () => clearTimeout(t);
+  }, [d.tab, JSON.stringify("error" in result ? null : result.meters)]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const area = "error" in result ? 0 : geometryArea(place(localFromMeters(result.meters), [0, 0]));
 
   const add = () => {
@@ -136,22 +145,29 @@ export default function CreateView() {
     useDraft.getState().set({ name: "", slot: null });
   };
 
+  // Size comes first and the Add button stays in view at the bottom; the name and color are
+  // optional, so they come last (on a phone the half-height sheet shows only the top of this).
+  const nameAndColor = (
+    <>
+      <div className="field">
+        <label htmlFor="cname">Name</label>
+        <div className="input"><input id="cname" placeholder={d.tab === "draw" ? "My drawing" : "error" in result ? "My shape" : result.label} value={d.name} onChange={(e) => d.set({ name: e.target.value })} enterKeyHint="done" /></div>
+      </div>
+      <div className="field">
+        <span className="lbl">Color</span>
+        <div className="swatches" role="radiogroup" aria-label="Color">
+          {PALETTE.map((p, i) => (
+            <button key={p.name} type="button" className="swatch" aria-label={p.name} aria-pressed={slot === i} style={{ ["--c" as string]: isDark ? p.D : p.L }} onClick={() => d.set({ slot: i })} />
+          ))}
+        </div>
+      </div>
+    </>
+  );
+
   return (
     <>
       <ViewHeader title="Create a shape" close />
       <div className="panel__scroll stack">
-        <div className="field">
-          <label htmlFor="cname">Name</label>
-          <div className="input"><input id="cname" placeholder={"error" in result ? "My shape" : result.label} value={d.name} onChange={(e) => d.set({ name: e.target.value })} /></div>
-        </div>
-        <div className="field">
-          <span className="lbl">Color</span>
-          <div className="swatches" role="radiogroup" aria-label="Color">
-            {PALETTE.map((p, i) => (
-              <button key={p.name} type="button" className="swatch" aria-label={p.name} aria-pressed={slot === i} style={{ ["--c" as string]: isDark ? p.D : p.L }} onClick={() => d.set({ slot: i })} />
-            ))}
-          </div>
-        </div>
         <div className="seg" role="group" aria-label="How to create">
           <button type="button" aria-pressed={d.tab === "shape"} onClick={() => d.set({ tab: "shape" })}>Exact size</button>
           <button type="button" aria-pressed={d.tab === "draw"} onClick={() => d.set({ tab: "draw" })}>Draw it</button>
@@ -159,7 +175,7 @@ export default function CreateView() {
 
         {d.tab === "shape" ? (
           <>
-            <div className="chips">
+            <div className="chips chips--scroll">
               {KINDS.map(({ id, label, Icon }) => (
                 <button key={id} type="button" className={`chip${d.kind === id ? " is-on" : ""}`} aria-pressed={d.kind === id} onClick={() => d.set({ kind: id })}><Icon size={15} /> {label}</button>
               ))}
@@ -196,9 +212,7 @@ export default function CreateView() {
               </div>
             )}
             <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>The dashed outline on the map is a preview. Move the map to put it where you want, then add it.</p>
-            <button type="button" className="btn btn--primary" onClick={add} disabled={"error" in result}>
-              <Plus size={18} /> Add{d.name.trim() ? <Literal>{` “${d.name.trim()}”`}</Literal> : <span key={"error" in result ? "" : result.label}>{` “${"error" in result ? "shape" : result.label}”`}</span>}
-            </button>
+            {nameAndColor}
           </>
         ) : (
           <>
@@ -213,9 +227,17 @@ export default function CreateView() {
               <span className="row__main"><b>Corners</b><small>Tap or click each corner, then close the shape</small></span>
               <span />
             </button>
+            {nameAndColor}
           </>
         )}
       </div>
+      {d.tab === "shape" && (
+        <div className="panel__foot">
+          <button type="button" className="btn btn--primary" style={{ width: "100%" }} onClick={add} disabled={"error" in result}>
+            <Plus size={18} /> <span className="btn__label">Add{d.name.trim() ? <Literal>{` “${d.name.trim()}”`}</Literal> : <span key={"error" in result ? "" : result.label}>{` “${"error" in result ? "shape" : result.label}”`}</span>}</span>
+          </button>
+        </div>
+      )}
     </>
   );
 }
