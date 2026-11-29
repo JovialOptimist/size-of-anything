@@ -380,7 +380,6 @@ button.srow:hover { background: var(--control-hover); }
 .menu-item > svg { flex: none; color: var(--text-muted); }
 .menu-item small { display: block; font-weight: 500; font-size: 12px; color: var(--text-muted); }
 .menu-item[aria-disabled="true"] { opacity: 0.45; cursor: default; background: transparent; }
-.menu-item--quiet { font-weight: 500; color: var(--text-muted); }
 .menu-item > span { flex: 1; min-width: 0; }
 .menu-item > .menu-item__out { color: var(--text-muted); margin-left: auto; }
 .menu-sep { height: 1px; background: var(--border); margin: 4px 10px; }

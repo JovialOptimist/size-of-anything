@@ -174,7 +174,7 @@ function SiteMenu() {
         <Trash2 size={18} /> <span>Clear the map{shapeCount > 0 && <small>{shapeCount} shape{shapeCount === 1 ? "" : "s"}</small>}</span>
       </button>
       <div className="menu-sep" role="separator" />
-      <button type="button" role="menuitem" className="menu-item menu-item--quiet" onClick={() => open({ versionOpen: true })}>
+      <button type="button" role="menuitem" className="menu-item" onClick={() => open({ versionOpen: true })}>
         <History size={18} /> Switch to the old version
       </button>
     </div>
