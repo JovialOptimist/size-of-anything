@@ -118,6 +118,10 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
    instead of scrolling the page inside; rows of chips still scroll sideways. */
 .sheet:not(.sheet--full) .panel__scroll { touch-action: none; }
 .sheet:not(.sheet--full) .chips--scroll { touch-action: pan-x; }
+/* Home: the small sheet shows your shapes as a row of pills under the tools, and nothing after them
+   (it would only peek out, cut off). As soon as the sheet is taller than that (dragging included),
+   the "On the map" list and the rest of the page take the row's place. */
+.sheet:not(.is-expanded) .home-more, .sheet.is-expanded .home-rail { display: none; }
 
 /* Full-screen search on phones */
 .fullsearch { position: absolute; inset: 0; z-index: 40; background: var(--surface); display: flex; flex-direction: column; padding-top: var(--safe-t); animation: rise 180ms ease-out; }

@@ -19,30 +19,6 @@ export default function HomeView() {
         <Search size={18} className="muted" aria-hidden="true" />
       </div>
       <div className="panel__scroll">
-        {/* The sheet opens small, so this row is the first thing under the search box: your shapes,
-            or (on an empty map) the examples, so a first visit has something to tap right away. */}
-        {shapes.length > 0 ? (
-          <div className="chips chips--scroll" style={{ margin: "2px 0 12px" }} aria-label="Shapes on the map">
-            {[...shapes].reverse().map((s) => (
-              <button key={s.id} type="button" className="chip" style={{ ["--c" as string]: swatch(s.slot) }} onClick={() => {
-                useShapes.getState().select(s.id);
-                ui.go({ name: "detail", id: s.id });
-                revealShape(s.id);
-              }}>
-                <span className="sw" /> {s.name}
-              </button>
-            ))}
-          </div>
-        ) : (
-          <div className="chips chips--scroll" style={{ margin: "2px 0 12px" }} role="group" aria-labelledby="try-label">
-            <span id="try-label" className="chips__label">Try</span>
-            {TRY.map((t, i) => (
-              <button key={t.label} type="button" className="chip chip--tint" style={{ ["--c" as string]: swatch(t.tint) }} onClick={() => runTry(i)}>
-                {t.label}
-              </button>
-            ))}
-          </div>
-        )}
         <div className="tools">
           <button type="button" className="tool" style={{ ["--c" as string]: swatch(2) }} onClick={() => ui.go({ name: "pick" })}>
             <Crosshair size={22} /> Pick on map
@@ -56,23 +32,49 @@ export default function HomeView() {
         </div>
 
         {shapes.length === 0 ? (
-          <div className="empty">
-            <EmptyArt />
-            <h3>What do you want to compare?</h3>
-            <p>Find any place on Earth, then drag it anywhere else. It keeps its true size wherever it goes.</p>
-            <button type="button" className="linkbtn" onClick={() => ui.set({ helpPage: "about" })}>About this site</button>
-          </div>
-        ) : (
           <>
-            <div className="sec"><span>On the map · {shapes.length}</span></div>
-            {[...shapes].reverse().map((s) => <ShapeRow key={s.id} s={s} />)}
-            <div className="sec"><span>Try something else</span></div>
-            <div className="chips">
+            {/* Under the tools, so even the small sheet shows a first visit something to tap. */}
+            <div className="chips chips--scroll" style={{ margin: "0 0 2px" }} role="group" aria-labelledby="try-label">
+              <span id="try-label" className="chips__label">Try</span>
               {TRY.map((t, i) => (
                 <button key={t.label} type="button" className="chip chip--tint" style={{ ["--c" as string]: swatch(t.tint) }} onClick={() => runTry(i)}>
                   {t.label}
                 </button>
               ))}
+            </div>
+            <div className="empty">
+              <EmptyArt />
+              <h3>What do you want to compare?</h3>
+              <p>Find any place on Earth, then drag it anywhere else. It keeps its true size wherever it goes.</p>
+              <button type="button" className="linkbtn" onClick={() => ui.set({ helpPage: "about" })}>About this site</button>
+            </div>
+          </>
+        ) : (
+          <>
+            {/* The small sheet ends just under the tools, so there your shapes are a row of pills.
+                Once the sheet is any taller, the full list takes the row's place (see .home-rail). */}
+            <div className="chips chips--scroll home-rail" style={{ margin: "0 0 2px" }} aria-label="Shapes on the map">
+              {[...shapes].reverse().map((s) => (
+                <button key={s.id} type="button" className="chip" style={{ ["--c" as string]: swatch(s.slot) }} onClick={() => {
+                  useShapes.getState().select(s.id);
+                  ui.go({ name: "detail", id: s.id });
+                  revealShape(s.id);
+                }}>
+                  <span className="sw" /> {s.name}
+                </button>
+              ))}
+            </div>
+            <div className="home-more">
+              <div className="sec"><span>On the map · {shapes.length}</span></div>
+              {[...shapes].reverse().map((s) => <ShapeRow key={s.id} s={s} />)}
+              <div className="sec"><span>Try something else</span></div>
+              <div className="chips">
+                {TRY.map((t, i) => (
+                  <button key={t.label} type="button" className="chip chip--tint" style={{ ["--c" as string]: swatch(t.tint) }} onClick={() => runTry(i)}>
+                    {t.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </>
         )}

@@ -327,7 +327,7 @@ function Sheet({ routeName, children }: { routeName: Route["name"]; children: Re
 
   return (
     <>
-      <section ref={ref} className={`sheet sheet--${snap}${drag !== null ? " is-dragging" : ""}`} style={{ height: h }} aria-label="Size of Anything panel">
+      <section ref={ref} className={`sheet sheet--${snap}${h > heights.peek + 1 ? " is-expanded" : ""}${drag !== null ? " is-dragging" : ""}`} style={{ height: h }} aria-label="Size of Anything panel">
         <button type="button" className="sheet__grab" onPointerDown={onPointerDown} onClick={step} aria-label={`Resize panel (now ${snap === "peek" ? "small" : snap === "half" ? "half height" : "full height"})`} />
         {children}
       </section>
