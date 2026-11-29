@@ -133,7 +133,7 @@ export default function PickView() {
   const row = (r: PlaceResult) => {
     const isChosen = chosen?.key === r.key;
     return (
-      <div key={r.key} className="row" aria-selected={isChosen} style={{ cursor: "default" }}>
+      <div key={r.key} className="row row--pick" aria-selected={isChosen} style={{ cursor: "default" }}>
         <span className="row__ico"><ShapeIcon icon={r.icon} size={17} /></span>
         <button type="button" className="row__main" style={{ border: 0, background: "none", textAlign: "left", padding: 0 }} onClick={() => choose(r)}>
           <b>{r.name}</b>

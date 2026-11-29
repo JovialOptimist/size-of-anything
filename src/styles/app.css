@@ -150,14 +150,15 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 .ph__seg { flex: 1; min-width: 0; }
 .draw-bar { display: grid; gap: 8px; }
 .ph__title { font-family: var(--display); font-weight: 800; font-size: 20px; letter-spacing: -0.01em; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.iconbtn { width: 40px; height: 40px; border-radius: 50%; border: 0; background: transparent; display: inline-grid; place-items: center; color: var(--text); flex: none; }
+.iconbtn { position: relative; width: 40px; height: 40px; border-radius: 50%; border: 0; background: transparent; display: inline-grid; place-items: center; color: var(--text); flex: none; }
 .iconbtn:hover { background: var(--control-hover); }
 
 .omni { display: flex; align-items: center; gap: 4px; margin: 12px 12px 8px; padding: 4px 6px 4px 4px; border-radius: 99px; background: var(--control); border: 2px solid transparent; flex: none; }
 .omni:focus-within { border-color: var(--accent); }
 .omni input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; padding: 9px 4px; }
 .omni input::placeholder { color: var(--text-muted); }
-.omni__fake { flex: 1; display: flex; align-items: center; gap: 8px; text-align: left; border: 0; background: transparent; color: var(--text-muted); padding: 9px 4px 9px 0; font-size: 15px; }
+/* The home search box is a button filling the whole pill (out to its padding), so a tap anywhere on it opens search. */
+.omni__fake { flex: 1; align-self: stretch; display: flex; align-items: center; gap: 8px; margin: -4px -6px -4px -4px; padding: 13px 10px 13px 4px; border-radius: 99px; text-align: left; border: 0; background: transparent; color: var(--text-muted); font-size: 15px; }
 .kbd { font: 500 11px var(--font); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 6px; padding: 1px 6px; color: var(--text-muted); }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -420,14 +421,24 @@ button.srow:hover { background: var(--control-hover); }
 .portal__arrow { position: absolute; inset: -8px; pointer-events: none; }
 .portal__arrow::after { content: ""; position: absolute; right: -2px; top: 50%; margin-top: -6px; border: 6px solid transparent; border-left: 8px solid var(--c); }
 
-/* Fingers need bigger targets than these handles look: an invisible ring around each one
-   (about 48px across) catches a touch that lands just outside it. */
+/* Fingers need bigger targets than these handles look: an invisible ring around each one, 48px
+   across (54px for the bigger selected pin), catches a touch that lands just outside it. Sized and
+   centred from the middle rather than inset from the edges, which would start inside the white
+   border and come out a few pixels short. */
 @media (pointer: coarse) {
-  .pin::before, .rot-handle::before, .portal::before { content: ""; position: absolute; border-radius: 50%; }
-  .pin::before { inset: -9px; }
-  .pin-wrap.is-selected .pin::before { inset: -6px; }
-  .rot-handle::before { inset: -9px; }
-  .portal::before { inset: -5px; }
+  .pin::before, .rot-handle::before, .portal::before {
+    content: ""; position: absolute; left: 50%; top: 50%; width: 48px; height: 48px;
+    transform: translate(-50%, -50%); border-radius: 50%;
+  }
+  .pin-wrap.is-selected .pin::before { width: 54px; height: 54px; }
+  /* The same for the small round buttons (close, back, the comparison arrows): 48px wherever they're tapped. */
+  .iconbtn::before { content: ""; position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; transform: translate(-50%, -50%); border-radius: 50%; }
+  /* A message's Undo and close: 6px more all round makes them 48px tall, and the close 48px wide; the 12px gap between them is shared, so they don't overlap. */
+  .toast button::before { content: ""; position: absolute; inset: -6px; }
+  /* Pick on map results: the place name takes taps across the row's full height, and Show/Add 48px tall. */
+  .row--pick > .row__main, .row--pick > .btn { position: relative; }
+  .row--pick > .row__main::before { content: ""; position: absolute; inset: -9px 0; }
+  .row--pick > .btn::before { content: ""; position: absolute; inset: -6px 0; }
   .swatches { grid-template-columns: repeat(5, 40px); gap: 12px; }
   .history button { width: 44px; height: 44px; }
 }
@@ -445,7 +456,7 @@ button.srow:hover { background: var(--control-hover); }
 .toasts { position: absolute; z-index: 60; left: 50%; transform: translateX(-50%); display: grid; gap: 8px; width: min(420px, calc(100% - 24px)); }
 .toast { display: flex; align-items: center; gap: 12px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 14px; padding: 10px 10px 10px 16px; box-shadow: var(--shadow-3); font-weight: 600; animation: rise 160ms ease-out; }
 .toast span { flex: 1; }
-.toast button { border: 0; background: transparent; color: var(--accent-strong); font-weight: 750; padding: 8px 10px; border-radius: 10px; }
+.toast button { position: relative; border: 0; background: transparent; color: var(--accent-strong); font-weight: 750; padding: 8px 10px; border-radius: 10px; }
 .toast button:hover { background: var(--surface-2); }
 /* Laid out like the dialogs: title and × on one row, then the text, then the choices. */
 .toast--prompt { display: grid; gap: 2px; padding-top: 6px; font-weight: 500; line-height: 1.4; }
