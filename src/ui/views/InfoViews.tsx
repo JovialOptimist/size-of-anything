@@ -147,8 +147,7 @@ export function FeedbackBody() {
 const FEEDBACK_KINDS = {
   "major-bug": { name: "Bug: Something's broken", label: "What went wrong?", placeholder: "Nothing happened when I clicked the share button.", email: "Email (optional, so I can ask a follow-up question)" },
   "feature-request": { name: "Feature: An idea or request", label: "What's your idea?", placeholder: "It would be great if I could...", email: "Email (optional, if you'd like a reply)" },
-  "minor-bug": { name: "Issue: Something small is not quite right", label: "What looks off?", placeholder: "Looks like you mispelled this word...", email: "Email (optional, if you'd like a reply)" },
-  other: { name: "Misc: Something else", label: "What's on your mind?", placeholder: "Do you have a favorite color?", email: "Email (optional, if you'd like a reply)" },
+  other: { name: "Miscellaneous: Something else", label: "What's on your mind?", placeholder: "Do you have a favorite color?", email: "Email (optional, if you'd like a reply)" },
 } as const;
 type FeedbackKind = keyof typeof FEEDBACK_KINDS;
 

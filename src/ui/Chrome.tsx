@@ -175,7 +175,7 @@ function SiteMenu() {
       </button>
       <div className="menu-sep" role="separator" />
       <button type="button" role="menuitem" className="menu-item menu-item--quiet" onClick={() => open({ versionOpen: true })}>
-        <History size={18} /> <span>Switch to the old version<small>As it was before the rebuild</small></span>
+        <History size={18} /> Switch to the old version
       </button>
     </div>
   );
