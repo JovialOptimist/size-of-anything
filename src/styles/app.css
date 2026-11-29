@@ -107,9 +107,11 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
   position: absolute; z-index: 20; left: 0; right: 0; bottom: 0;
   background: var(--surface); border-radius: var(--r-panel) var(--r-panel) 0 0; box-shadow: 0 -6px 24px rgb(0 0 0 / 0.18);
   display: flex; flex-direction: column; touch-action: none;
-  transition: height 260ms cubic-bezier(.2,.8,.2,1);
+  transition: height 260ms cubic-bezier(.2,.8,.2,1), --grow 260ms cubic-bezier(.2,.8,.2,1);
   padding-bottom: var(--safe-b);
 }
+/* Registered so it animates along with the sheet's height (set by Sheet in Shell.tsx). */
+@property --grow { syntax: "<number>"; inherits: true; initial-value: 0; }
 .sheet.is-dragging { transition: none; }
 .sheet__grab { display: grid; place-items: center; height: 26px; flex: none; cursor: grab; border: 0; background: none; width: 100%; }
 .sheet__grab::before { content: ""; width: 40px; height: 5px; border-radius: 99px; background: var(--border-strong); opacity: 0.6; }
@@ -118,10 +120,17 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
    instead of scrolling the page inside; rows of chips still scroll sideways. */
 .sheet:not(.sheet--full) .panel__scroll { touch-action: none; }
 .sheet:not(.sheet--full) .chips--scroll { touch-action: pan-x; }
-/* Home: the small sheet shows your shapes as a row of pills under the tools, and nothing after them
-   (it would only peek out, cut off). As soon as the sheet is taller than that (dragging included),
-   the "On the map" list and the rest of the page take the row's place. */
-.sheet:not(.is-expanded) .home-more, .sheet.is-expanded .home-rail { display: none; }
+/* Home: the small sheet shows your shapes as a row of pills under the tools. As the sheet grows
+   (--grow, 0 to 1), the pills fade out and lift away over the first half, then the "On the map"
+   list and the rest of the page fade in and settle into their place over the second half. The two
+   sit on top of each other, so nothing moves in between. Whichever one is fully faded out is
+   hidden, so screen readers and taps only ever reach the one showing. */
+.home-swap { position: relative; }
+.home-rail { position: absolute; top: -4px; left: 0; right: 0; opacity: calc(1 - 2 * var(--grow)); transform: translateY(calc(-8px * var(--grow))); }
+.home-more { opacity: calc(2 * var(--grow) - 1); transform: translateY(calc(10px * (1 - var(--grow)))); }
+/* After a tap or flick, --grow is still animating when the class changes: stay visible while fading. */
+.sheet:not(.is-expanded) .home-more, .sheet.is-expanded .home-rail { visibility: hidden; transition: visibility 130ms; }
+.sheet.is-dragging .home-more, .sheet.is-dragging .home-rail { transition: none; }
 
 /* Full-screen search on phones */
 .fullsearch { position: absolute; inset: 0; z-index: 40; background: var(--surface); display: flex; flex-direction: column; padding-top: var(--safe-t); animation: rise 180ms ease-out; }

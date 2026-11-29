@@ -50,10 +50,11 @@ export default function HomeView() {
             </div>
           </>
         ) : (
-          <>
+          <div className="home-swap">
             {/* The small sheet ends just under the tools, so there your shapes are a row of pills.
-                Once the sheet is any taller, the full list takes the row's place (see .home-rail). */}
-            <div className="chips chips--scroll home-rail" style={{ margin: "0 0 2px" }} aria-label="Shapes on the map">
+                As the sheet grows, the pills fade out and the full list fades in in their place
+                (see .home-swap in app.css). */}
+            <div className="chips chips--scroll home-rail" aria-label="Shapes on the map">
               {[...shapes].reverse().map((s) => (
                 <button key={s.id} type="button" className="chip" style={{ ["--c" as string]: swatch(s.slot) }} onClick={() => {
                   useShapes.getState().select(s.id);
@@ -76,7 +77,7 @@ export default function HomeView() {
                 ))}
               </div>
             </div>
-          </>
+          </div>
         )}
       </div>
     </>
