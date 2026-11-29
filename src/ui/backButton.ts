@@ -18,7 +18,7 @@ type UI = ReturnType<typeof useUI.getState>;
 
 /** How many things are open on top of the map. */
 const depthOf = (s: UI) =>
-  s.stack.length - 1 + Number(s.shareOpen) + Number(s.settingsOpen) + Number(s.helpPage !== null) + Number(s.versionOpen) + Number(s.layersOpen);
+  s.stack.length - 1 + Number(s.shareOpen) + Number(s.settingsOpen) + Number(s.helpPage !== null) + Number(s.versionOpen) + Number(s.layersOpen) + Number(s.menuOpen);
 
 /** Close the thing on top. */
 function closeTop() {
@@ -27,6 +27,7 @@ function closeTop() {
   if (s.shareOpen) return s.set({ shareOpen: false });
   if (s.settingsOpen) return s.set({ settingsOpen: false });
   if (s.helpPage) return s.set({ helpPage: null });
+  if (s.menuOpen) return s.set({ menuOpen: false });
   if (s.layersOpen) return s.set({ layersOpen: false });
   if (s.stack.length > 1) {
     const top = currentRoute(s).name;

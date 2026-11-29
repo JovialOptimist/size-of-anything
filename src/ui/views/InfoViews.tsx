@@ -1,8 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { ChevronRight, Heart, Code, Ruler, MessageSquare, History } from "lucide-react";
 import { useSettings, type Settings } from "../../state/settings";
-import { useUI, announce, type HelpPage } from "../../state/ui";
-import { useShapes } from "../../state/shapes";
+import { useUI, type HelpPage } from "../../state/ui";
 import { toast } from "../../state/toasts";
 import { CONTACT_EMAIL, SUPPORT_URL } from "../../config";
 import { STATS_CONFIGURED, isCounted, useStats } from "../../analytics";
@@ -44,7 +43,6 @@ export function Row({ title, sub, children }: { title: string; sub?: ReactNode; 
 export function SettingsBody() {
   const s = useSettings();
   const set = <K extends keyof Omit<Settings, "set" | "reset">>(k: K) => (v: Settings[K]) => s.set(k, v);
-  const shapeCount = useShapes((st) => st.shapes.length);
   const counted = useStats(isCounted);
   return (
     <div className="settings-cols">
@@ -85,10 +83,6 @@ export function SettingsBody() {
           try { localStorage.removeItem("soa-recent"); } catch { /* ignore */ }
           toast({ text: "Recent searches cleared", action: { label: "Undo", run: () => { useUI.getState().set({ recent: prev }); try { localStorage.setItem("soa-recent", JSON.stringify(prev)); } catch { /* ignore */ } } } });
         }}><span>Clear recent searches</span><ChevronRight size={18} /></button>
-        <button type="button" className="srow" disabled={!shapeCount} onClick={() => {
-          useShapes.getState().clear();
-          announce(`Removed ${shapeCount} shape${shapeCount === 1 ? "" : "s"}`);
-        }}><span>Remove all shapes<small>{shapeCount} on the map</small></span><ChevronRight size={18} /></button>
         <button type="button" className="srow" onClick={() => { s.reset(); toast({ text: "Settings reset" }); }}><span>Reset settings</span><ChevronRight size={18} /></button>
       </div>
       <p className="muted" style={{ fontSize: 12.5, margin: "12px 4px 0" }}>Changes apply right away. Map style, the globe and units are also in Layers.</p>

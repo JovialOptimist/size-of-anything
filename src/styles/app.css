@@ -219,8 +219,8 @@ a.btn { text-decoration: none; color: var(--text); }
 .result__area small { font-family: var(--font); font-weight: 500; font-size: 13px; color: var(--text-muted); letter-spacing: 0; }
 .result__hint { margin: 0; font-size: 12.5px; }
 
-/* Undo and redo, next to Share */
-.history { display: flex; background: var(--surface); border-radius: 99px; box-shadow: var(--shadow-2); }
+/* Undo and redo: an upright pill at the top of the buttons down the right, by the thumb */
+.history { display: flex; flex-direction: column; background: var(--surface); border-radius: 99px; box-shadow: var(--shadow-2); }
 .history button { width: 40px; height: 40px; border: 0; background: none; color: var(--text); display: grid; place-items: center; border-radius: 99px; }
 .history button:hover:not(:disabled) { background: var(--surface-2); }
 .history button:disabled { color: var(--text-muted); opacity: 0.45; cursor: default; }
@@ -372,6 +372,18 @@ button.srow:hover { background: var(--control-hover); }
 .help-keys dd { margin: 0; color: var(--text-muted); }
 .dialog__body { overflow-y: auto; overscroll-behavior: contain; margin: 0 -20px; padding: 0 20px; }
 .layers-pop h3 { margin: 0; font-family: var(--display); font-size: 17px; }
+
+/* The site menu, dropping down from the Menu button */
+.pill[aria-expanded="true"] { background: var(--surface-2); }
+.menu-pop { position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; width: 236px; background: var(--panel); border-radius: 18px; box-shadow: var(--shadow-3); padding: 6px; display: grid; animation: drop 150ms ease-out; }
+@keyframes drop { from { transform: translateY(-6px); opacity: 0; } }
+.menu-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 6px 12px; border: 0; border-radius: 12px; background: transparent; color: var(--text); font: inherit; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; }
+.menu-item:hover, .menu-item:focus-visible { background: var(--control); }
+.menu-item > svg { flex: none; color: var(--text-muted); }
+.menu-item small { display: block; font-weight: 500; font-size: 12px; color: var(--text-muted); }
+.menu-item[aria-disabled="true"] { opacity: 0.45; cursor: default; background: transparent; }
+.menu-item--quiet { font-weight: 500; color: var(--text-muted); }
+.menu-sep { height: 1px; background: var(--border); margin: 4px 10px; }
 .layers-pop--sheet { position: absolute; z-index: 51; left: 12px; right: 12px; bottom: calc(12px + var(--safe-b)); width: auto; animation: rise 180ms ease-out; }
 .layer-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .layer-opt { border: 0; background: transparent; display: grid; justify-items: center; gap: 4px; font-size: 12px; font-weight: 650; padding: 4px; border-radius: 12px; }
@@ -473,6 +485,9 @@ button.srow:hover { background: var(--control-hover); }
   .ctl-top { top: calc(12px + var(--safe-t)); right: 12px; }
   .ctl-right { right: 12px; }
   .zoom { display: none; }
+  /* Messages stop short of the buttons down the right (undo, Layers, your location), so they never
+     cover them and nothing has to move out of the way. */
+  .toasts { left: 12px; right: 80px; width: auto; transform: none; }
   /* The map credits have to stay visible: just above the sheet, on the left, clear of the buttons on the right. */
   .map .maplibregl-ctrl-bottom-right { left: 0; right: auto; bottom: var(--sheet-h, 196px); transition: bottom 260ms cubic-bezier(.2,.8,.2,1); }
 }

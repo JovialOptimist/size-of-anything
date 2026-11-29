@@ -30,6 +30,8 @@ interface UIState {
   mode: Mode;
   shareOpen: boolean;
   layersOpen: boolean;
+  /** The site menu under the Menu button (help, about, feedback, settings…). */
+  menuOpen: boolean;
   /** The Settings dialog. */
   settingsOpen: boolean;
   /** The Help dialog, and which page of it. */
@@ -71,6 +73,7 @@ export const useUI = create<UIState>((set, get) => ({
   mode: "browse",
   shareOpen: false,
   layersOpen: false,
+  menuOpen: false,
   settingsOpen: false,
   helpPage: null,
   versionOpen: false,
