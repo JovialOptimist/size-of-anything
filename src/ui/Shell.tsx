@@ -141,7 +141,7 @@ function Dock({ route }: { route: Route }) {
             aria-controls="search-results"
             aria-autocomplete="list"
             aria-label="Search places and things"
-            placeholder="Search places & things…"
+            placeholder="Search anything"
             value={q}
             onChange={(e) => useSearch.setState({ q: e.target.value })}
             onKeyDown={onKeyDown}
@@ -175,7 +175,7 @@ function Dock({ route }: { route: Route }) {
   );
 }
 
-/** How far past its small size the sheet has to grow before the page counts as expanded (see `grow`). */
+/** How far past its small size the sheet grows while `grow` goes from 0 to 1. */
 const GROW_RANGE = 56;
 
 /** Sheet sizes from smallest to largest (on a short screen, half can be smaller than the small size). */
@@ -219,8 +219,8 @@ function Sheet({ routeName, children }: { routeName: Route["name"]; children: Re
   const heights = sheetHeights(routeName, vh);
   const h = drag ?? heights[snap];
   // How far the sheet has grown past its small size, from 0 to 1 over the first GROW_RANGE pixels.
-  // Pages use it to change what they show as the sheet grows (home swaps its pills for the full
-  // list), following the finger while dragging and the sheet's own animation otherwise.
+  // Pages use it to change what they show as the sheet grows (home fades in everything below its
+  // search box), following the finger while dragging and the sheet's own animation otherwise.
   const grow = Math.min(1, Math.max(0, (h - heights.peek) / GROW_RANGE));
   // The latest values, for the touch listeners (attached once).
   const now = useRef({ heights, snap, h });
@@ -334,7 +334,7 @@ function Sheet({ routeName, children }: { routeName: Route["name"]; children: Re
 
   return (
     <>
-      <section ref={ref} className={`sheet sheet--${snap}${grow > 0.5 ? " is-expanded" : ""}${drag !== null ? " is-dragging" : ""}`} style={{ height: h, ["--grow" as string]: grow.toFixed(3) }} aria-label="Size of Anything panel">
+      <section ref={ref} className={`sheet sheet--${snap}${grow > 0 ? " is-expanded" : ""}${drag !== null ? " is-dragging" : ""}`} style={{ height: h, ["--grow" as string]: grow.toFixed(3) }} aria-label="Size of Anything panel">
         <button type="button" className="sheet__grab" onPointerDown={onPointerDown} onClick={step} aria-label={`Resize panel (now ${snap === "peek" ? "small" : snap === "half" ? "half height" : "full height"})`} />
         {children}
       </section>
