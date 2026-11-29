@@ -13,6 +13,7 @@ import { addPlace } from "../actions";
 import { ShapeIcon } from "../icons";
 import { ViewHeader } from "./common";
 import { useIsDesktop } from "../hooks";
+import { DESKTOP_QUERY } from "../sheet";
 
 /**
  * Desktop: click anything on the map to look there (a marker shows the spot).
@@ -31,13 +32,17 @@ export default function PickView() {
   const desktop = useIsDesktop();
   const ctl = useRef<AbortController | null>(null);
   const marker = useRef<maplibregl.Marker | null>(null);
+  const results = useRef<HTMLDivElement>(null);
+  /** On phones, bring the first results of each look into view (they start low in the half-height sheet). */
+  const revealResults = useRef(false);
 
-  const lookup = async (at?: [number, number]) => {
+  const lookup = async (at?: [number, number], showMarker = true) => {
     ctl.current?.abort();
     ctl.current = new AbortController();
+    revealResults.current = true;
     const [lng, lat] = at ?? visibleCenter();
     const m = getMap();
-    if (at && m) {
+    if (at && showMarker && m) {
       if (!marker.current) {
         const el = document.createElement("div");
         el.className = "pick-marker";
@@ -76,7 +81,13 @@ export default function PickView() {
     m?.on("zoomstart", onMove);
     document.body.classList.add("is-picking");
     mapClickHandler.current = (ll) => {
-      lookup(ll);
+      if (window.matchMedia(DESKTOP_QUERY).matches) lookup(ll);
+      else {
+        // Phones look under the crosshair: a tap slides the map so the crosshair sits on that spot,
+        // rather than dropping a second marker somewhere else.
+        getMap()?.easeTo({ center: ll, duration: 300 });
+        lookup(ll, false);
+      }
       return true;
     };
     return () => {
@@ -90,6 +101,19 @@ export default function PickView() {
       ctl.current?.abort();
     };
   }, []);
+
+  // Results arrive in batches; keep them in view until the look is finished.
+  const resultCount = res.here.length + res.inside.length;
+  useEffect(() => {
+    if (desktop || !resultCount || !revealResults.current) return;
+    if (!searching) revealResults.current = false;
+    const el = results.current;
+    const sc = el?.closest<HTMLElement>(".panel__scroll");
+    if (!el || !sc) return;
+    // Scroll so the results start near the top of the sheet; the button stays just above them.
+    const top = sc.scrollTop + el.getBoundingClientRect().top - sc.getBoundingClientRect().top - 64;
+    sc.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+  }, [resultCount, searching, desktop]);
 
   const choose = async (r: PlaceResult) => {
     setLoadingKey(r.key);
@@ -109,7 +133,7 @@ export default function PickView() {
   const row = (r: PlaceResult) => {
     const isChosen = chosen?.key === r.key;
     return (
-      <div key={r.key} className="row" aria-selected={isChosen} style={{ cursor: "default" }}>
+      <div key={r.key} className="row row--pick" aria-selected={isChosen} style={{ cursor: "default" }}>
         <span className="row__ico"><ShapeIcon icon={r.icon} size={17} /></span>
         <button type="button" className="row__main" style={{ border: 0, background: "none", textAlign: "left", padding: 0 }} onClick={() => choose(r)}>
           <b>{r.name}</b>
@@ -134,7 +158,7 @@ export default function PickView() {
           </p>
         ) : (
           <>
-            <p style={{ marginTop: 0 }}>Move the map so the crosshair sits on what you want, or tap it.</p>
+            <p style={{ marginTop: 0 }}>Put the crosshair on something, or tap it.</p>
             <button type="button" className="btn btn--primary" onClick={() => lookup()} disabled={state === "loading"} style={{ width: "100%" }}>
               {state === "loading" ? <Loader2 size={18} className="spin" /> : stale && state === "done" ? <RefreshCw size={18} /> : <Crosshair size={18} />}
               <span key={`${state}:${stale}`}>{state === "loading" ? "Looking…" : stale && state === "done" ? "Look here instead" : "What's here?"}</span>
@@ -148,7 +172,7 @@ export default function PickView() {
           </div>
         )}
         {state === "done" && (
-          <div aria-live="polite">
+          <div aria-live="polite" ref={results}>
             {!searching && res.here.length + res.inside.length === 0 && <p className="muted">Nothing with an outline right here. Try a building, park or lake.</p>}
             {res.here.length > 0 && <div className="sec"><span>Right here</span></div>}
             {res.here.map(row)}

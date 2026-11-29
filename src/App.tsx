@@ -8,8 +8,10 @@ import ModeLayers from "./map/ModeLayers";
 import Shell from "./ui/Shell";
 import { HelpDialog, SettingsDialog, VersionDialog, LiveRegion, MapControls, ShareDialog, Toasts } from "./ui/Chrome";
 import { useKeyboard } from "./ui/keyboard";
+import { installBackButton } from "./ui/backButton";
 import { useIsDark } from "./state/settings";
-import { restoreSession, useShapes } from "./state/shapes";
+import { placedGeometry, restoreSession, useShapes } from "./state/shapes";
+import { fitGeometry, rememberView, restoreView } from "./map/mapCore";
 import { track } from "./analytics";
 import { loadFromUrl } from "./share/url";
 import { ACCENT, ACCENT_PRESETS } from "./config";
@@ -19,6 +21,7 @@ export default function App() {
   const isDark = useIsDark();
   const [ready, setReady] = useState(false);
   useKeyboard();
+  useEffect(installBackButton, []);
 
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -34,9 +37,12 @@ export default function App() {
       if (await loadFromUrl()) {
         track("open_shared_link", { shape_count: useShapes.getState().shapes.length });
         toast({ text: "Here's the comparison someone shared with you." });
-        return;
+      } else if (await restoreSession()) {
+        // Pick up where they left off: the view they had, or failing that the newest shape.
+        const shapes = useShapes.getState().shapes;
+        if (!restoreView() && shapes.length) fitGeometry(placedGeometry(shapes[shapes.length - 1]), { animate: false });
       }
-      await restoreSession();
+      rememberView();
     })();
   }, [ready]);
 

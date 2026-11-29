@@ -23,8 +23,9 @@ export function useKeyboard() {
         ui.go({ name: "search" });
         return;
       }
-      if (e.key === "?") return ui.set({ helpPage: "help", settingsOpen: false });
+      if (e.key === "?") return ui.set({ helpPage: "help", settingsOpen: false, menuOpen: false });
       if (e.key === "Escape") {
+        if (ui.menuOpen) return ui.set({ menuOpen: false });
         if (ui.layersOpen) return ui.set({ layersOpen: false });
         if (ui.settingsOpen) return ui.set({ settingsOpen: false });
         if (selectedId) {

@@ -2,21 +2,42 @@
 import { useShapes, placedGeometry, type NewShape, type ShapeSource } from "../state/shapes";
 import { trackAdd } from "../analytics";
 import { useUI, announce } from "../state/ui";
-import { fitGeometry, getMap, getPad, visibleCenter } from "../map/mapCore";
+import { toast } from "../state/toasts";
+import { fitGeometry, getMap, getPad, panIntoView, settlePadding, visibleCenter } from "../map/mapCore";
+import { pinPoint } from "../map/pins";
 import { objectById } from "../objects/registry";
 import type { Outline } from "../geo/services";
 import type { LngLat } from "../geo/geometry";
 import { geometryCenter } from "../geo/geometry";
 
-/** Bring a shape into view if it is off screen, too small to see, or bigger than the view. */
-export function revealShape(id: string) {
-  zoomToIfNeeded(id, true);
+/**
+ * Bring a shape into view if it is off screen, too small to see, or bigger than the view;
+ * otherwise just make sure its pin is clear of the panels. Call it after opening the shape's page.
+ */
+export function revealShape(id: string, checkOffscreen = true) {
+  if (zoomToIfNeeded(id, checkOffscreen)) return;
+  const s = useShapes.getState().shapes.find((x) => x.id === id);
+  if (s) panIntoView(pinPoint(s));
 }
 
-function zoomToIfNeeded(id: string, checkOffscreen = false) {
+/**
+ * Open a shape's page, and make sure its pin isn't left under the panel that opens with it
+ * (on a phone the sheet grows over the lower half of the map).
+ */
+export function openShape(id: string) {
+  useShapes.getState().select(id);
+  useUI.getState().go({ name: "detail", id });
+  const s = useShapes.getState().shapes.find((x) => x.id === id);
+  if (s) panIntoView(pinPoint(s));
+}
+
+/** Returns true when it moved the camera. */
+function zoomToIfNeeded(id: string, checkOffscreen = false): boolean {
   const s = useShapes.getState().shapes.find((x) => x.id === id);
   const m = getMap();
-  if (!s || !m) return;
+  if (!s || !m) return false;
+  // Judge against the part of the map that stays uncovered once the shape's page is open.
+  settlePadding();
   const g = placedGeometry(s);
   const polys = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -30,12 +51,16 @@ function zoomToIfNeeded(id: string, checkOffscreen = false) {
   const pad = getPad();
   const avail = Math.min(c.clientWidth - pad.left - pad.right, c.clientHeight - pad.top - pad.bottom);
   const offscreen = checkOffscreen && (maxX < pad.left || minX > c.clientWidth - pad.right || maxY < pad.top || minY > c.clientHeight - pad.bottom);
-  if (offscreen || size < 40 || size > avail * 0.95) fitGeometry(g);
+  if (offscreen || size < 40 || size > avail * 0.95) {
+    fitGeometry(g);
+    return true;
+  }
+  return false;
 }
 
 function added(id: string, name: string) {
   useUI.getState().go({ name: "detail", id });
-  zoomToIfNeeded(id);
+  revealShape(id, false);
   announce(`${name} added to the map`);
 }
 
@@ -84,7 +109,9 @@ export function deleteShape(id: string) {
   if (!s) return;
   const ui = useUI.getState();
   if (ui.stack.some((r) => r.name === "detail" && r.id === id)) ui.home();
-  announce(`${s.name} deleted. Press Control Z to undo.`);
+  // A visible Undo works on every device, not just with a keyboard shortcut.
+  toast({ text: `Deleted ${s.name}`, action: { label: "Undo", run: undo } });
+  announce(`${s.name} deleted. Undo is in the message at the bottom of the screen.`);
 }
 
 export function duplicateShape(id: string) {
