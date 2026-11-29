@@ -1,6 +1,6 @@
 /** Map controls, share dialog, toasts, live region and keyboard shortcuts. */
 import { useEffect, useRef, useState } from "react";
-import { Undo2, Redo2, Share2, CircleHelp, LocateFixed, Plus, Minus, Link, Check, X, Settings, ArrowLeft, Menu, Info, MessageSquare, Heart, Trash2, History } from "lucide-react";
+import { Undo2, Redo2, Share2, CircleHelp, LocateFixed, Plus, Minus, Link, Check, X, Settings, ArrowUpRight, Menu, Info, MessageSquare, Heart, Trash2, History } from "lucide-react";
 import { useUI, announce } from "../state/ui";
 import { useSettings, useIsDark, type Basemap } from "../state/settings";
 import { useShapes } from "../state/shapes";
@@ -13,6 +13,36 @@ import { Seg, US, SettingsBody, HelpBody, AboutBody, FeedbackBody } from "./view
 import { OLD_VERSION_URL, SUPPORT_URL } from "../config";
 import { VERSION_SEEN_KEY, closeVersionDialog } from "./versionPrompt";
 import { track, useStats } from "../analytics";
+import { IS_MAC } from "./platform";
+
+/** The button to put focus back on when the dialog that's open closes: the one that opened it. */
+let returnFocusTo: string | null = null;
+
+/**
+ * For a dialog: once it closes, focus goes back to the button that opened it (Share, or Menu for
+ * anything opened from the menu), so keyboard and screen-reader users don't lose their place.
+ */
+function useReturnFocus(open: boolean) {
+  useEffect(() => {
+    if (!open) return;
+    // Runs once the dialog is already gone from the page, so focus can move straight away.
+    return () => {
+      const id = returnFocusTo;
+      returnFocusTo = null;
+      if (id) document.getElementById(id)?.focus({ preventScroll: true });
+    };
+  }, [open]);
+}
+
+/**
+ * A dialog's Escape: close it, and stop there, so the page-wide Escape (which deselects a shape and
+ * leaves its page) doesn't act on the same key press.
+ */
+const onEscape = (close: () => void) => (e: React.KeyboardEvent) => {
+  if (e.key !== "Escape") return;
+  e.stopPropagation();
+  close();
+};
 
 /**
  * The buttons over the map. Along the top, only Share and Menu (help, about, settings and the rest
@@ -39,7 +69,10 @@ export function MapControls() {
     <>
       {showTop && (
         <div className="ctl-top">
-          <button type="button" className="pill" onClick={() => useUI.getState().set({ shareOpen: true, menuOpen: false })}><Share2 size={18} /> Share</button>
+          {/* While the menu is open, a tap anywhere else only closes it (rather than also selecting a
+              shape or moving the map underneath), like the Layers card's backdrop on phones. */}
+          {menuOpen && <div className="menu-catch" aria-hidden="true" onClick={() => useUI.getState().set({ menuOpen: false })} />}
+          <button type="button" id="share-btn" className="pill" onClick={() => { returnFocusTo = "share-btn"; useUI.getState().set({ shareOpen: true, menuOpen: false }); }}><Share2 size={18} /> Share</button>
           <div style={{ position: "relative" }}>
             <button type="button" id="menu-btn" className="pill" aria-haspopup="menu" aria-expanded={menuOpen} aria-controls={menuOpen ? "site-menu" : undefined} onClick={() => useUI.getState().set({ menuOpen: !menuOpen, layersOpen: false })}>
               {menuOpen ? <X size={18} /> : <Menu size={18} />} Menu
@@ -51,8 +84,8 @@ export function MapControls() {
       <div className="ctl-right" hidden={!desktop && sheetFull} style={{ bottom: desktop ? 32 : "calc(var(--sheet-h, 196px) + 12px)" }}>
         {mode === "browse" && (canUndo || canRedo) && (
           <div className="history" role="group" aria-label="History">
-            <button type="button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}><Undo2 size={18} /></button>
-            <button type="button" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={redo}><Redo2 size={18} /></button>
+            <button type="button" aria-label="Undo" title={IS_MAC ? "Undo (⌘Z)" : "Undo (Ctrl+Z)"} disabled={!canUndo} onClick={undo}><Undo2 size={18} /></button>
+            <button type="button" aria-label="Redo" title={IS_MAC ? "Redo (⇧⌘Z)" : "Redo (Ctrl+Shift+Z)"} disabled={!canRedo} onClick={redo}><Redo2 size={18} /></button>
           </div>
         )}
         <div style={{ position: "relative" }}>
@@ -90,7 +123,7 @@ export function MapControls() {
 
 /**
  * The site menu, under its button: a short list of places to go, each opening its own dialog
- * (or link). Arrow keys move through it; Escape, Tab, a press outside or Android back closes it.
+ * (or link). Arrow keys move through it; Escape, Tab, a tap outside or Android back closes it.
  */
 function SiteMenu() {
   const ref = useRef<HTMLDivElement>(null);
@@ -101,12 +134,6 @@ function SiteMenu() {
   };
   useEffect(() => {
     ref.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
-    const onDown = (e: PointerEvent) => {
-      const t = e.target as Element;
-      if (!ref.current?.contains(t) && !t.closest?.("#menu-btn")) useUI.getState().set({ menuOpen: false });
-    };
-    window.addEventListener("pointerdown", onDown, true);
-    return () => window.removeEventListener("pointerdown", onDown, true);
   }, []);
   const onKeyDown = (e: React.KeyboardEvent) => {
     const items = [...ref.current!.querySelectorAll<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')];
@@ -120,7 +147,10 @@ function SiteMenu() {
     else if (e.key === "Tab") close();
   };
   /** Close the menu and open something else in the same update (one step for the back button). */
-  const open = (patch: Parameters<ReturnType<typeof useUI.getState>["set"]>[0]) => useUI.getState().set({ menuOpen: false, layersOpen: false, ...patch });
+  const open = (patch: Parameters<ReturnType<typeof useUI.getState>["set"]>[0]) => {
+    returnFocusTo = "menu-btn";
+    useUI.getState().set({ menuOpen: false, layersOpen: false, ...patch });
+  };
   const clearMap = () => {
     if (!shapeCount) return;
     useShapes.getState().clear();
@@ -133,14 +163,20 @@ function SiteMenu() {
       <button type="button" role="menuitem" className="menu-item" onClick={() => open({ helpPage: "help", settingsOpen: false })}><CircleHelp size={18} /> How it works</button>
       <button type="button" role="menuitem" className="menu-item" onClick={() => open({ helpPage: "about", settingsOpen: false })}><Info size={18} /> About</button>
       <button type="button" role="menuitem" className="menu-item" onClick={() => open({ helpPage: "feedback", settingsOpen: false })}><MessageSquare size={18} /> Send feedback</button>
-      <a role="menuitem" className="menu-item" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer" onClick={() => close()}><Heart size={18} /> Buy me a coffee</a>
+      {/* Leaves the site (in a new tab): says where it goes, with the usual arrow for a link out. */}
+      <a role="menuitem" className="menu-item" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer" onClick={() => close()}>
+        <Heart size={18} /> <span>Buy me a coffee<small>On buymeacoffee.com<span className="sr-only"> (opens in a new tab)</span></small></span>
+        <ArrowUpRight size={16} className="menu-item__out" aria-hidden="true" />
+      </a>
       <div className="menu-sep" role="separator" />
       <button type="button" role="menuitem" className="menu-item" onClick={() => open({ settingsOpen: true, helpPage: null })}><Settings size={18} /> Settings</button>
       <button type="button" role="menuitem" className="menu-item" aria-disabled={!shapeCount} onClick={clearMap}>
         <Trash2 size={18} /> <span>Clear the map{shapeCount > 0 && <small>{shapeCount} shape{shapeCount === 1 ? "" : "s"}</small>}</span>
       </button>
       <div className="menu-sep" role="separator" />
-      <button type="button" role="menuitem" className="menu-item menu-item--quiet" onClick={() => open({ versionOpen: true })}><History size={18} /> Old version</button>
+      <button type="button" role="menuitem" className="menu-item menu-item--quiet" onClick={() => open({ versionOpen: true })}>
+        <History size={18} /> <span>Switch to the old version<small>As it was before the rebuild</small></span>
+      </button>
     </div>
   );
 }
@@ -201,15 +237,16 @@ function LayersPopover({ sheet = false }: { sheet?: boolean }) {
   );
 }
 
-/** Settings: a dialog, like Help and Share. */
+/** Settings: a dialog, like How it works and Share. */
 export function SettingsDialog() {
   const open = useUI((s) => s.settingsOpen);
+  useReturnFocus(open);
   if (!open) return null;
   const close = () => useUI.getState().set({ settingsOpen: false });
   return (
     <>
       <div className="scrim" onClick={close} />
-      <div className="dialog dialog--wide dialog--settings" role="dialog" aria-modal="true" aria-labelledby="settings-h" onKeyDown={(e) => e.key === "Escape" && close()}>
+      <div className="dialog dialog--wide dialog--settings" role="dialog" aria-modal="true" aria-labelledby="settings-h" onKeyDown={onEscape(close)}>
         <div className="inline dialog__head">
           <h2 id="settings-h">Settings</h2>
           <button type="button" className="iconbtn" aria-label="Close" autoFocus onClick={close}><X size={20} /></button>
@@ -222,23 +259,22 @@ export function SettingsDialog() {
 
 const HELP_TITLES = { help: "How it works", about: "About", feedback: "Send feedback" } as const;
 
-/** Help, About and Feedback: reading material, in a dialog like Share. */
+/** How it works, About and Feedback: reading material, in a dialog like Share. Each opens from the menu on its own. */
 export function HelpDialog() {
   const page = useUI((s) => s.helpPage);
+  useReturnFocus(page !== null);
   if (!page) return null;
   const close = () => useUI.getState().set({ helpPage: null });
-  const go = (p: typeof page) => useUI.getState().set({ helpPage: p });
   return (
     <>
       <div className="scrim" onClick={close} />
-      <div className="dialog dialog--wide" role="dialog" aria-modal="true" aria-labelledby="help-h" onKeyDown={(e) => e.key === "Escape" && close()}>
+      <div className="dialog dialog--wide" role="dialog" aria-modal="true" aria-labelledby="help-h" onKeyDown={onEscape(close)}>
         <div className="inline dialog__head">
-          {page !== "help" && <button type="button" className="iconbtn" aria-label="Back to How it works" onClick={() => go("help")}><ArrowLeft size={20} /></button>}
           <h2 id="help-h">{HELP_TITLES[page]}</h2>
           <button type="button" className="iconbtn" aria-label="Close" autoFocus onClick={close}><X size={20} /></button>
         </div>
         <div className="dialog__body">
-          {page === "help" ? <HelpBody go={go} /> : page === "about" ? <AboutBody /> : <FeedbackBody />}
+          {page === "help" ? <HelpBody /> : page === "about" ? <AboutBody /> : <FeedbackBody />}
         </div>
       </div>
     </>
@@ -250,7 +286,7 @@ const OLD_VERSION_KEYS = ["sizeOfAnything_history", "sizeOfAnything_dismissedMes
 
 /**
  * Welcome back: tells people who used the old version that it's still around.
- * Shows once on its own (only to returning visitors), and from Help any time.
+ * Shows once on its own (only to returning visitors), and from the menu any time.
  */
 export function VersionDialog() {
   const open = useUI((s) => s.versionOpen);
@@ -264,12 +300,13 @@ export function VersionDialog() {
     const t = setTimeout(() => useUI.getState().set({ versionOpen: true }), 1200);
     return () => clearTimeout(t);
   }, []);
+  useReturnFocus(open);
   if (!open) return null;
   const close = closeVersionDialog;
   return (
     <>
       <div className="scrim" onClick={close} />
-      <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="version-h" onKeyDown={(e) => e.key === "Escape" && close()}>
+      <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="version-h" onKeyDown={onEscape(close)}>
         <div className="inline" style={{ justifyContent: "space-between" }}>
           <h2 id="version-h">Welcome to the new version</h2>
           <button type="button" className="iconbtn" aria-label="Close" onClick={close}><X size={20} /></button>
@@ -296,6 +333,7 @@ export function ShareDialog() {
   useEffect(() => {
     if (!open) setCopied(false);
   }, [open]);
+  useReturnFocus(open);
   if (!open) return null;
   const url = shareUrl();
   const title = shareTitle();
@@ -306,7 +344,7 @@ export function ShareDialog() {
   return (
     <>
       <div className="scrim" onClick={close} />
-      <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="share-h" onKeyDown={(e) => e.key === "Escape" && close()}>
+      <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="share-h" onKeyDown={onEscape(close)}>
         <div className="inline" style={{ justifyContent: "space-between" }}>
           <h2 id="share-h">Share this comparison</h2>
           <button type="button" className="iconbtn" aria-label="Close" onClick={close}><X size={20} /></button>
@@ -346,8 +384,10 @@ export function ShareDialog() {
 export function Toasts() {
   const toasts = useToasts((s) => s.toasts);
   const desktop = useIsDesktop();
+  // With the sheet at full height the buttons down the right are hidden, so messages can use the width.
+  const wide = useUI((s) => s.sheetSnap === "full");
   return (
-    <div className="toasts" style={{ bottom: desktop ? 28 : "calc(var(--sheet-h, 196px) + 14px)" }}>
+    <div className={`toasts${!desktop && wide ? " toasts--wide" : ""}`} style={{ bottom: desktop ? 28 : "calc(var(--sheet-h, 196px) + 14px)" }}>
       <StatsPrompt />
       {toasts.map((t) => (
         <div key={t.id} className={`toast${t.tone === "error" ? " toast--error" : ""}`} onMouseEnter={() => holdToast(t.id)} onMouseLeave={() => releaseToast(t.id)} onFocus={() => holdToast(t.id)} onBlur={() => releaseToast(t.id)}>
@@ -393,7 +433,7 @@ function StatsPrompt() {
   const choose = (c: "yes" | "no") => {
     useStats.getState().choose(c);
     toast({
-      text: c === "yes" ? "Thanks! You can change this in Settings any time." : "Got it, your visit won't be counted.",
+      text: c === "yes" ? "Thanks! You can change this in Menu › Settings any time." : "Got it, your visit won't be counted.",
       action: { label: "Settings", run: openStatsSetting },
     });
   };

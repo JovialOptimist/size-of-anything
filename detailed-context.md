@@ -1,5 +1,7 @@
 # The Size of Anything - Detailed Technical Documentation
 
+> **Note:** This describes the original version of the site, from before the 2026 rebuild (it's still at old.thesizeofanything.com). Its components, icons and file names no longer match the code. For the current site, see [README.md](README.md).
+
 ## Overview
 
 "The Size of Anything" is an interactive educational web application that allows users to visualize and compare the sizes of different geographical areas. Users can search for places, generate custom shapes, or use special predefined shapes, then place and move them around a map to make direct size comparisons. The application provides an intuitive understanding of geographical scale that numerical measurements alone cannot convey.

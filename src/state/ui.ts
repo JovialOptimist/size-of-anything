@@ -34,11 +34,13 @@ interface UIState {
   menuOpen: boolean;
   /** The Settings dialog. */
   settingsOpen: boolean;
-  /** The Help dialog, and which page of it. */
+  /** Which reading dialog is open, if any: How it works, About or Send feedback (each opens from the menu). */
   helpPage: HelpPage | null;
   /** The "new version / old version" dialog. */
   versionOpen: boolean;
   sheetSnap: SheetSnap;
+  /** Home's smallest sheet height on phones: the handle and the search box, measured by HomeView. */
+  homePeek: number;
   announce: string;
   recent: RecentItem[];
   go: (r: Route) => void;
@@ -78,6 +80,7 @@ export const useUI = create<UIState>((set, get) => ({
   helpPage: null,
   versionOpen: false,
   sheetSnap: "peek",
+  homePeek: 106,
   announce: "",
   recent: loadRecent(),
   go: (r) => set((s) => (s.stack[s.stack.length - 1].name === r.name && r.name !== "detail" ? {} : withStack(s, [...s.stack.filter((x) => x.name !== r.name || r.name === "home"), r]))),

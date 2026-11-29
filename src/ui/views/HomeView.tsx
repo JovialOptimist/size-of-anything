@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { Crosshair, PenLine, Shapes, Search } from "lucide-react";
 import { useUI } from "../../state/ui";
 import { useShapes } from "../../state/shapes";
@@ -23,9 +23,25 @@ export default function HomeView() {
     if (empty && useUI.getState().sheetSnap === "peek") useUI.getState().set({ sheetSnap: "half" });
   }, [empty]);
 
+  // The smallest size is the handle and the search box with a little room below. Measured rather
+  // than fixed, so the box still fits when the phone's text size is turned up.
+  const omni = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = omni.current;
+    if (!el) return;
+    const measure = () => {
+      const peek = Math.round(el.offsetTop + el.offsetHeight + 16);
+      if (peek !== useUI.getState().homePeek) useUI.getState().set({ homePeek: peek });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   return (
     <>
-      <div className="omni">
+      <div className="omni" ref={omni}>
         <button type="button" className="omni__fake" onClick={() => ui.go({ name: "search" })}>
           <Search size={18} className="omni__lead" aria-hidden="true" />
           Search anything

@@ -11,9 +11,10 @@ const TOP_CONTROLS = 60;
 
 export const viewportHeight = () => window.visualViewport?.height ?? window.innerHeight;
 
-export function sheetHeights(route: Route["name"], vh = viewportHeight()): Record<SheetSnap, number> {
-  // Home's small size is just the handle and the search box; drawing's fits its tools.
-  const peek = route === "home" ? 106 : route === "draw" ? 240 : 196;
+export function sheetHeights(route: Route["name"], vh = viewportHeight(), homePeek = useUI.getState().homePeek): Record<SheetSnap, number> {
+  // Home's small size is just the handle and the search box (measured, so a bigger text size still
+  // fits); drawing's fits its tools.
+  const peek = route === "home" ? homePeek : route === "draw" ? 240 : 196;
   return { peek, half: Math.round(vh * 0.5), full: vh - 64 };
 }
 

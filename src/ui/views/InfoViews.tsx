@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from "react";
-import { ChevronRight, Heart, Code, Ruler, MessageSquare, History } from "lucide-react";
+import { ChevronRight, Heart, Code, ArrowUpRight } from "lucide-react";
 import { useSettings, type Settings } from "../../state/settings";
-import { useUI, type HelpPage } from "../../state/ui";
+import { useUI } from "../../state/ui";
 import { toast } from "../../state/toasts";
 import { CONTACT_EMAIL, SUPPORT_URL } from "../../config";
 import { STATS_CONFIGURED, isCounted, useStats } from "../../analytics";
 import MercatorExplainer from "../MercatorExplainer";
 import { Literal } from "../Literal";
+import { IS_MAC, MOD_KEY } from "../platform";
 import { formatArea } from "../../geo/format";
 
 /** Central Park, as an example of showing both units. */
@@ -39,7 +40,7 @@ export function Row({ title, sub, children }: { title: string; sub?: ReactNode; 
   );
 }
 
-/** Everything in the Settings popover. Map style and the globe live in Layers. */
+/** Everything in the Settings dialog. Map style and the globe live in Layers. */
 export function SettingsBody() {
   const s = useSettings();
   const set = <K extends keyof Omit<Settings, "set" | "reset">>(k: K) => (v: Settings[K]) => s.set(k, v);
@@ -91,22 +92,10 @@ export function SettingsBody() {
   );
 }
 
-export function HelpBody({ go }: { go: (p: HelpPage) => void }) {
+/** How it works. About, feedback and the old version have their own places in the menu. */
+export function HelpBody() {
   return (
     <div className="help">
-      <div className="help-intro">
-        <span className="brand__mark"><Ruler size={22} /></span>
-        <div className="help-intro__text">
-          <b>The Size of Anything</b>
-          <p>A website to teach the scale of every place, object, or thing in our world.</p>
-        </div>
-        <div className="btnrow">
-          <button type="button" className="btn btn--sm" onClick={() => go("about")}>About <ChevronRight size={15} /></button>
-          <button type="button" className="btn btn--sm" onClick={() => go("feedback")}><MessageSquare size={15} /> Send feedback</button>
-          <button type="button" className="btn btn--sm" onClick={() => useUI.getState().set({ helpPage: null, versionOpen: true })}><History size={15} /> Old version</button>
-        </div>
-      </div>
-
       <div className="help-steps">
         <div className="step"><span className="step__n">1</span><div><b>Find it</b><p>Search for any place, pick one on the map, or grab an object like a blue whale.</p></div></div>
         <div className="step"><span className="step__n">2</span><div><b>Drag it</b><p>Grab the round pin and drop it anywhere. It keeps its real size wherever it goes.</p></div></div>
@@ -123,13 +112,13 @@ export function HelpBody({ go }: { go: (p: HelpPage) => void }) {
           <dl>
             {/* Key names are what's printed on the keys, so they stay untranslated. */}
             <dt translate="no"><span className="kbd">/</span></dt><dd>Search</dd>
-            <dt translate="no"><span className="kbd">Ctrl</span> <span className="kbd">Z</span></dt><dd>Undo (add<span translate="no"> <span className="kbd">Shift</span> </span>to redo)</dd>
-            <dt translate="no"><span className="kbd">←</span> <span className="kbd">→</span> <span className="kbd">↑</span> <span className="kbd">↓</span></dt><dd>Nudge a shape (<span translate="no"><span className="kbd">Shift</span> </span>for bigger steps)</dd>
+            <dt translate="no"><span className="kbd">{MOD_KEY}</span> <span className="kbd">Z</span></dt><dd>Undo (add<span translate="no"> <span className="kbd">{IS_MAC ? "⇧" : "Shift"}</span> </span>to redo)</dd>
+            <dt translate="no"><span className="kbd">←</span> <span className="kbd">→</span> <span className="kbd">↑</span> <span className="kbd">↓</span></dt><dd>Nudge a shape (<span translate="no"><span className="kbd">{IS_MAC ? "⇧" : "Shift"}</span> </span>for bigger steps)</dd>
             <dt translate="no"><span className="kbd">[</span> <span className="kbd">]</span></dt><dd>Rotate 15°</dd>
-            <dt translate="no"><span className="kbd">Ctrl</span> <span className="kbd">D</span></dt><dd>Clone</dd>
+            <dt translate="no"><span className="kbd">{MOD_KEY}</span> <span className="kbd">D</span></dt><dd>Clone</dd>
             <dt translate="no"><span className="kbd">Delete</span></dt><dd>Remove</dd>
             <dt translate="no"><span className="kbd">Esc</span></dt><dd>Deselect or close</dd>
-            <dt translate="no"><span className="kbd">?</span></dt><dd>Show this help</dd>
+            <dt translate="no"><span className="kbd">?</span></dt><dd>Show this page</dd>
           </dl>
 
           <h3 className="help-keys__next">Where do the outlines come from?</h3>
@@ -207,8 +196,9 @@ export function AboutBody() {
         <p>Hi, I'm Jac! This whole thing started as my capstone at the University of Washington Bothell, after I spent a day wondering how big my local Costco really is. "168,000 square feet" didn't help at all, so instead I spent the next 6 months making a website that could!</p>
         <p>Go put your house in Romania, or steal the Eiffel Tower. The whole world is literally for the taking!</p>
         <div className="btnrow">
-          <a className="btn btn--primary" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer"><Heart size={17} /> Buy me a coffee</a>
-          <a className="btn" href="https://github.com/JovialOptimist/size-of-anything" target="_blank" rel="noopener noreferrer"><Code size={17} /> GitHub</a>
+          {/* Both leave the site, in a new tab: the arrow says so, as in the menu. */}
+          <a className="btn btn--primary" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer"><Heart size={17} /> Buy me a coffee<span className="sr-only"> (opens in a new tab)</span><ArrowUpRight size={15} aria-hidden="true" /></a>
+          <a className="btn" href="https://github.com/JovialOptimist/size-of-anything" target="_blank" rel="noopener noreferrer"><Code size={17} /> GitHub<span className="sr-only"> (opens in a new tab)</span><ArrowUpRight size={15} aria-hidden="true" /></a>
         </div>
         </section>
         <section>
@@ -222,7 +212,7 @@ export function AboutBody() {
 
         <h3>Privacy</h3>
         {STATS_CONFIGURED ? (
-          <p>There are no accounts. Google Analytics counts visits and a few actions, like adding a shape or sharing a link, using a cookie. It never gets what you search for or what you name your shapes, it's never used for ads, and you can turn it off in Settings. Your shapes, settings and recent searches stay in this browser.</p>
+          <p>There are no accounts. Google Analytics counts visits and a few actions, like adding a shape or sharing a link, using a cookie. It never gets what you search for or what you name your shapes, it's never used for ads, and you can turn it off in Menu › Settings. Your shapes, settings and recent searches stay in this browser.</p>
         ) : (
           <p>There are no accounts or tracking, and your shapes, settings and recent searches stay in this browser.</p>
         )}

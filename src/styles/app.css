@@ -311,7 +311,8 @@ button.srow:hover { background: var(--control-hover); }
 .step__n { width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-family: var(--display); font-weight: 800; }
 
 /* ============ Map controls ============ */
-.ctl-top { position: absolute; z-index: 15; top: calc(14px + var(--safe-t)); right: 14px; display: flex; gap: 8px; }
+/* Above the buttons down the right and the phone sheet, so the menu that drops from here is never under them. */
+.ctl-top { position: absolute; z-index: 25; top: calc(14px + var(--safe-t)); right: 14px; display: flex; gap: 8px; }
 .ctl-right { position: absolute; z-index: 15; right: 14px; display: grid; gap: 10px; justify-items: end; transition: bottom 260ms cubic-bezier(.2,.8,.2,1); }
 .pill { display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 99px; background: var(--surface); box-shadow: var(--shadow-2); padding: 0 16px; height: 44px; font-weight: 700; }
 .pill:hover { background: var(--surface-2); }
@@ -341,9 +342,6 @@ button.srow:hover { background: var(--control-hover); }
 .help { display: grid; gap: 18px; font-size: 14.5px; }
 .help p { margin: 0 0 8px; }
 .help h3 { font-family: var(--display); font-weight: 800; font-size: 17px; margin: 0 0 8px; }
-.help-intro { display: flex; gap: 12px; align-items: center; margin: 0; flex-wrap: wrap; }
-.help-intro__text { flex: 1; min-width: 220px; }
-.help-intro .btnrow { margin: 0; }
 .help-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .help-steps .step p { margin: 2px 0 0; color: var(--text-muted); font-size: 13.5px; }
 @media (max-width: 720px) { .help-steps { grid-template-columns: 1fr; } }
@@ -383,7 +381,11 @@ button.srow:hover { background: var(--control-hover); }
 .menu-item small { display: block; font-weight: 500; font-size: 12px; color: var(--text-muted); }
 .menu-item[aria-disabled="true"] { opacity: 0.45; cursor: default; background: transparent; }
 .menu-item--quiet { font-weight: 500; color: var(--text-muted); }
+.menu-item > span { flex: 1; min-width: 0; }
+.menu-item > .menu-item__out { color: var(--text-muted); margin-left: auto; }
 .menu-sep { height: 1px; background: var(--border); margin: 4px 10px; }
+/* Catches a tap outside the open menu (see MapControls). Behind the top buttons, above everything else on the map. */
+.menu-catch { position: fixed; inset: 0; z-index: -1; }
 .layers-pop--sheet { position: absolute; z-index: 51; left: 12px; right: 12px; bottom: calc(12px + var(--safe-b)); width: auto; animation: rise 180ms ease-out; }
 .layer-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .layer-opt { border: 0; background: transparent; display: grid; justify-items: center; gap: 4px; font-size: 12px; font-weight: 650; padding: 4px; border-radius: 12px; }
@@ -455,11 +457,8 @@ button.srow:hover { background: var(--control-hover); }
 .toast--error { border-color: var(--danger); box-shadow: inset 4px 0 0 var(--danger), var(--shadow-3); }
 .scrim { position: absolute; inset: 0; z-index: 50; background: var(--scrim); animation: fade 150ms; }
 @keyframes fade { from { opacity: 0; } }
-.brand__mark { width: 40px; height: 40px; border-radius: 12px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; flex: none; }
 .linkbtn { border: 0; background: none; padding: 0; color: var(--accent-strong); font: inherit; font-weight: 600; cursor: pointer; }
 .linkbtn:hover { text-decoration: underline; }
-.help-intro b { font-family: var(--display); font-weight: 800; font-size: 17px; }
-.help-intro p { margin: 2px 0 0; color: var(--text-muted); }
 .dock__tagline { margin: -4px 16px 12px; font-size: 13px; line-height: 1.4; color: var(--text-muted); }
 .omni__lead { margin-left: 10px; flex: none; color: var(--text-muted); }
 .layers-units { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 600; font-size: 14px; }
@@ -488,6 +487,7 @@ button.srow:hover { background: var(--control-hover); }
   /* Messages stop short of the buttons down the right (undo, Layers, your location), so they never
      cover them and nothing has to move out of the way. */
   .toasts { left: 12px; right: 80px; width: auto; transform: none; }
+  .toasts.toasts--wide { right: 12px; }
   /* The map credits have to stay visible: just above the sheet, on the left, clear of the buttons on the right. */
   .map .maplibregl-ctrl-bottom-right { left: 0; right: auto; bottom: var(--sheet-h, 196px); transition: bottom 260ms cubic-bezier(.2,.8,.2,1); }
 }

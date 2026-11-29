@@ -216,7 +216,8 @@ function Sheet({ routeName, children }: { routeName: Route["name"]; children: Re
     };
   }, []);
 
-  const heights = sheetHeights(routeName, vh);
+  const homePeek = useUI((s) => s.homePeek);
+  const heights = sheetHeights(routeName, vh, homePeek);
   const h = drag ?? heights[snap];
   // How far the sheet has grown past its small size, from 0 to 1 over the first GROW_RANGE pixels.
   // Pages use it to change what they show as the sheet grows (home fades in everything below its

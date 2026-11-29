@@ -1,6 +1,6 @@
 /**
  * The phone's back button (and the browser's) closes whatever is open, one thing per press,
- * before it leaves the site: a dialog, the layers card, then pages back to the map.
+ * before it leaves the site: a dialog, the menu or the layers card, then pages back to the map.
  *
  * Pages and dialogs aren't URLs, so each open layer gets a history entry of its own, added as the
  * person opens it. Back takes one away and we close the top layer. Closing layers some other way
