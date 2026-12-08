@@ -6,7 +6,7 @@
 import { NOMINATIM, OVERPASS_SERVERS, PHOTON } from "../config";
 import { describeFeature, type IconKey } from "./categories";
 import { bbox, normalizeGeometry, type AreaGeometry } from "./geometry";
-import { idbGet, idbSet } from "../state/idb";
+import { idbDeleteKeys, idbGet, idbSet } from "../state/idb";
 
 export interface PlaceResult {
   key: string; // e.g. "W123"
@@ -211,6 +211,17 @@ function threshold(r: PlaceResult) {
  * (`outline:W123`) are simply never read again.
  */
 const outlineKey = (key: string, t: number) => `outline:${key}@${t}`;
+
+/**
+ * Delete outlines cached before keys carried their threshold (`outline:W123`).
+ * They are never read, and some are far too coarse. Runs once per browser.
+ */
+export async function removeOldOutlines() {
+  const DONE = "cleanup:outline-keys-v1";
+  if (await idbGet(DONE)) return;
+  await idbDeleteKeys("outline:", (k) => !k.includes("@"));
+  await idbSet(DONE, true);
+}
 
 /** A cached outline at least as detailed as threshold t, finest first. */
 async function cachedOutline(key: string, t: number): Promise<AreaGeometry | undefined> {
