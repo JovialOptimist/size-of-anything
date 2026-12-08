@@ -5,7 +5,7 @@
  */
 import { NOMINATIM, OVERPASS_SERVERS, PHOTON } from "../config";
 import { describeFeature, type IconKey } from "./categories";
-import { normalizeGeometry, type AreaGeometry } from "./geometry";
+import { bbox, normalizeGeometry, type AreaGeometry } from "./geometry";
 import { idbGet, idbSet } from "../state/idb";
 
 export interface PlaceResult {
@@ -17,6 +17,8 @@ export interface PlaceResult {
   icon: IconKey;
   locality: string;
   source: "photon" | "nominatim" | "overpass";
+  /** Bounding box [west, south, east, north], when the source gives one. Sets how detailed the outline is. */
+  bbox?: [number, number, number, number];
 }
 
 export interface Outline extends PlaceResult {
@@ -64,6 +66,7 @@ interface NominatimPlace {
   type: string;
   addresstype?: string;
   address?: Record<string, string>;
+  boundingbox?: [string, string, string, string]; // south, north, west, east
   geojson?: { type: string; coordinates: unknown };
 }
 
@@ -81,6 +84,7 @@ function fromNominatim(p: NominatimPlace): PlaceResult {
     icon: d.icon,
     locality: localityOf(p.address, name) || p.display_name.split(",").slice(1, 3).join(",").trim(),
     source: "nominatim",
+    ...(p.boundingbox && { bbox: [+p.boundingbox[2], +p.boundingbox[0], +p.boundingbox[3], +p.boundingbox[1]] as PlaceResult["bbox"] }),
   };
 }
 
@@ -165,12 +169,33 @@ export async function suggestPlaces(q: string, near?: [number, number], signal?:
       const locality = [p.city, p.state, country(p)].filter((x) => x && x !== name).slice(0, 2).join(", ");
       // Streets, rivers and railways are lines with no area to compare.
       const lineKey = ["highway", "railway", "waterway", "route", "power"].includes(String(p.osm_key)) || p.type === "street";
-      return { key: `${osmType}${p.osm_id}`, osmType, osmId: Number(p.osm_id), name, type: d.type, icon: d.icon, locality, source: "photon", lineKey } as PlaceResult & { lineKey: boolean };
+      // Photon's extent is [west, north, east, south]; only ways and relations have one.
+      const e = p.extent as unknown as number[] | undefined;
+      const box = Array.isArray(e) && e.length === 4 ? { bbox: [e[0], e[3], e[2], e[1]] as PlaceResult["bbox"] } : {};
+      return { key: `${osmType}${p.osm_id}`, osmType, osmId: Number(p.osm_id), name, type: d.type, icon: d.icon, locality, source: "photon", lineKey, ...box } as PlaceResult & { lineKey: boolean };
     }).filter((r: PlaceResult & { lineKey?: boolean }) => r.name && !r.lineKey)
   );
 }
 
+/**
+ * Simplification levels for Nominatim's polygon_threshold, in degrees.
+ * 0 is full detail; 0.005 (~550 m) is for the largest countries.
+ */
+const THRESHOLDS = [0, 0.00001, 0.0001, 0.0005, 0.001, 0.005];
+
+/**
+ * How much to simplify an outline of this size: about a thousandth of its width,
+ * rounded down to a level, so every place keeps roughly the same visible detail.
+ * Vatican City gets full detail and Russia gets the coarsest level.
+ */
+function sizeThreshold([w, s, e, n]: [number, number, number, number]) {
+  const span = Math.max(n - s, (e - w) * Math.cos((((s + n) / 2) * Math.PI) / 180));
+  return THRESHOLDS.filter((t) => t <= span / 1000).pop() ?? 0;
+}
+
+/** A first guess at the level. From the place's size when known, otherwise from its type. */
 function threshold(r: PlaceResult) {
+  if (r.bbox && r.bbox.every(Number.isFinite)) return sizeThreshold(r.bbox);
   if (["Country", "State", "Province", "Region"].includes(r.type)) return 0.005;
   if (["County", "City", "Town", "Municipality", "District"].includes(r.type)) return 0.0005;
   return 0;
@@ -182,7 +207,6 @@ function threshold(r: PlaceResult) {
  * never reused when a finer one is wanted. Keys from before this scheme
  * (`outline:W123`) are simply never read again.
  */
-const THRESHOLDS = [0, 0.0005, 0.005];
 const outlineKey = (key: string, t: number) => `outline:${key}@${t}`;
 
 /** A cached outline at least as detailed as threshold t, finest first. */
@@ -219,18 +243,20 @@ export async function fetchOutline(r: PlaceResult, signal?: AbortSignal): Promis
       const found = fromNominatim(hit);
       geometry = normalizeGeometry(hit.geojson);
       resolved = { ...found, name: r.name, type: r.type, icon: r.icon, locality: r.locality || found.locality };
-      // The point's own type is only a guess at the area's size (Photon calls a suburb
-      // node a "District"), so if the matched area wants a different level of detail,
-      // fetch it again at that level.
-      const want = threshold(found);
-      if (want !== t) {
-        t = want;
-        const full = await nominatim<NominatimPlace[]>(
-          `/lookup?osm_ids=${found.key}&format=jsonv2&polygon_geojson=1&polygon_threshold=${t}`,
-          signal
-        );
-        geometry = normalizeGeometry(full[0]?.geojson) || geometry;
-      }
+    }
+  }
+  // When the first guess came from the type (a point, a share link, an old recent),
+  // the outline may be too small for that level: Vatican City is a "Country" but
+  // under a kilometre across. Its own size says how much detail it needs.
+  if (geometry) {
+    const want = sizeThreshold(bbox(geometry));
+    if (want < t) {
+      t = want;
+      const full = await nominatim<NominatimPlace[]>(
+        `/lookup?osm_ids=${resolved.key}&format=jsonv2&polygon_geojson=1&polygon_threshold=${t}`,
+        signal
+      );
+      geometry = normalizeGeometry(full[0]?.geojson) || geometry;
     }
   }
   if (!geometry) throw new ServiceError("This place is only mapped as a point, so it has no outline to compare. Try Pick on map or Create a shape.");
