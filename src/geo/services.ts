@@ -176,34 +176,65 @@ function threshold(r: PlaceResult) {
   return 0;
 }
 
+/**
+ * Outline cache keys carry the simplification threshold they were fetched at, so
+ * a coarse outline (e.g. a city-level search, or a zoomed-out "What's here") is
+ * never reused when a finer one is wanted. Keys from before this scheme
+ * (`outline:W123`) are simply never read again.
+ */
+const THRESHOLDS = [0, 0.0005, 0.005];
+const outlineKey = (key: string, t: number) => `outline:${key}@${t}`;
+
+/** A cached outline at least as detailed as threshold t, finest first. */
+async function cachedOutline(key: string, t: number): Promise<AreaGeometry | undefined> {
+  for (const c of THRESHOLDS.filter((x) => x <= t)) {
+    const hit = await idbGet<AreaGeometry>(outlineKey(key, c));
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
 /** Fetch the outline of a place. Nodes (e.g. city points) fall back to a name search for their boundary. */
 export async function fetchOutline(r: PlaceResult, signal?: AbortSignal): Promise<Outline> {
-  const cacheKey = `outline:${r.key}`;
-  const cached = await idbGet<AreaGeometry>(cacheKey);
+  let t = threshold(r);
+  const cached = await cachedOutline(r.key, t);
   if (cached) return { ...r, geometry: cached };
 
   let geometry: AreaGeometry | null = null;
   let resolved = r;
   if (r.osmType !== "N") {
     const data = await nominatim<NominatimPlace[]>(
-      `/lookup?osm_ids=${r.key}&format=jsonv2&polygon_geojson=1&polygon_threshold=${threshold(r)}&addressdetails=1`,
+      `/lookup?osm_ids=${r.key}&format=jsonv2&polygon_geojson=1&polygon_threshold=${t}&addressdetails=1`,
       signal
     );
     geometry = normalizeGeometry(data[0]?.geojson);
   } else {
     const q = [r.name, r.locality].filter(Boolean).join(", ");
     const data = await nominatim<NominatimPlace[]>(
-      `/search?q=${encodeURIComponent(q)}&format=jsonv2&polygon_geojson=1&polygon_threshold=0.0005&addressdetails=1&limit=5`,
+      `/search?q=${encodeURIComponent(q)}&format=jsonv2&polygon_geojson=1&polygon_threshold=${t}&addressdetails=1&limit=5`,
       signal
     );
     const hit = data.find((p) => normalizeGeometry(p.geojson) && (p.name || "").toLowerCase() === r.name.toLowerCase()) || data.find((p) => normalizeGeometry(p.geojson));
     if (hit) {
+      const found = fromNominatim(hit);
       geometry = normalizeGeometry(hit.geojson);
-      resolved = { ...fromNominatim(hit), name: r.name, type: r.type, icon: r.icon, locality: r.locality || fromNominatim(hit).locality };
+      resolved = { ...found, name: r.name, type: r.type, icon: r.icon, locality: r.locality || found.locality };
+      // The point's own type is only a guess at the area's size (Photon calls a suburb
+      // node a "District"), so if the matched area wants a different level of detail,
+      // fetch it again at that level.
+      const want = threshold(found);
+      if (want !== t) {
+        t = want;
+        const full = await nominatim<NominatimPlace[]>(
+          `/lookup?osm_ids=${found.key}&format=jsonv2&polygon_geojson=1&polygon_threshold=${t}`,
+          signal
+        );
+        geometry = normalizeGeometry(full[0]?.geojson) || geometry;
+      }
     }
   }
   if (!geometry) throw new ServiceError("This place is only mapped as a point, so it has no outline to compare. Try Pick on map or Create a shape.");
-  idbSet(`outline:${resolved.key}`, geometry);
+  idbSet(outlineKey(resolved.key, t), geometry);
   return { ...resolved, geometry };
 }
 
@@ -241,16 +272,17 @@ export async function whatsHere(
   let errors = 0;
   for (const zoom of [18, 16, 14, 10, 5, 3]) {
     if (signal?.aborted) throw new DOMException("aborted", "AbortError");
+    const t = zoom <= 5 ? 0.005 : zoom <= 10 ? 0.0005 : 0;
     try {
       const p = await nominatim<NominatimPlace & { error?: string; place_rank?: number }>(
-        `/reverse?lat=${lat}&lon=${lng}&zoom=${zoom}&format=jsonv2&polygon_geojson=1&polygon_threshold=${zoom <= 5 ? 0.005 : zoom <= 10 ? 0.0005 : 0}&addressdetails=1`,
+        `/reverse?lat=${lat}&lon=${lng}&zoom=${zoom}&format=jsonv2&polygon_geojson=1&polygon_threshold=${t}&addressdetails=1`,
         signal
       );
       const geometry = normalizeGeometry(p.geojson);
       if (!p.error && geometry) {
         const r = fromNominatim(p);
         if (!found.has(r.key)) {
-          idbSet(`outline:${r.key}`, geometry);
+          idbSet(outlineKey(r.key, t), geometry);
           const rank = (p.place_rank ?? 30) < 26 ? 100 - (p.place_rank ?? 0) : r.icon === "building" ? 0 : 5;
           found.set(r.key, { ...r, rank, enclosing: (p.place_rank ?? 30) < 26 });
           emit();
