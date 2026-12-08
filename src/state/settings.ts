@@ -14,6 +14,8 @@ export interface Settings {
   fill: "light" | "medium" | "strong";
   /** Also float a small toolbar above the selected shape. */
   showToolbar: boolean;
+  /** A pin (with its name) on every shape. Off: only the selected shape has one, as its handle. */
+  showMarkers: boolean;
   basemap: Basemap;
   globe: boolean;
   rememberRecent: boolean;
@@ -29,6 +31,7 @@ const defaults = () => ({
   labels: "auto" as const,
   fill: "light" as const,
   showToolbar: false,
+  showMarkers: true,
   basemap: "map" as Basemap,
   globe: false,
   rememberRecent: true,

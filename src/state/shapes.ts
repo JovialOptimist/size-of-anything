@@ -42,8 +42,23 @@ export interface Shape {
   scale: number;
   /** Mirrored left-to-right in its own frame (both flips are this plus a rotation). */
   mirrored?: boolean;
+  /** Show a picture of the real place inside the outline (absent: just the outline). */
+  inside?: Inside;
   area: number; // m² at scale 1
 }
+
+export type Inside = "satellite" | "map";
+
+/** Bigger places keep the plain outline: the picture would be too coarse to be worth it. */
+export const INSIDE_MAX_AREA = 50e6; // 50 km²
+
+/** Whether a shape can show the real place inside it: real places and drawn shapes, up to a size. */
+export function insideAllowed(s: Shape): boolean {
+  return (s.source.kind === "osm" || s.source.kind === "drawn") && s.area <= INSIDE_MAX_AREA;
+}
+
+/** What the shape actually shows inside, after the rules above. */
+export const insideShown = (s: Shape): Inside | null => (s.inside && insideAllowed(s) ? s.inside : null);
 
 export type NewShape = Omit<Shape, "id" | "slot" | "anchor" | "rotation" | "scale" | "origin" | "area"> & {
   anchor: LngLat;

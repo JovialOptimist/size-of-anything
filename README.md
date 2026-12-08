@@ -23,6 +23,7 @@ This project was written and developed by Jac Chambers (that's me!), a student a
 
 - **One search for everything**: places from OpenStreetMap (with suggestions as you type), reference objects, and your recent searches, all in one box.
 - **True-size dragging**: grab a shape's pin and drop it anywhere. Shapes keep their real area at every latitude, and rotate with a handle.
+- **The real place inside the shape**: show a place's satellite imagery or its map (paths, fields, water, buildings) inside its outline, and it travels with the shape when you move, rotate or flip it. For places under 50 km² and drawn shapes.
 - **Comparisons that make sense**: every shape's page says how many times bigger it is than the others, and how many soccer pitches, pools or Central Parks fit inside.
 - **Pick on map**: put the crosshair on anything and press "What's here?" to get it and everything it sits inside, from building to country.
 - **Create**: make an exact-size square, rectangle, circle or polygon (by dimensions or by area), or draw one with a lasso or by clicking corners, then resize it to an exact area.

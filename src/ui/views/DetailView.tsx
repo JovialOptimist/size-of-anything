@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { RotateCcw, Copy, Trash2, ExternalLink, Scaling, X, ChevronLeft, ChevronRight, Globe, Pencil, TrianglesCenterlineDashedHorizontal, TrianglesCenterlineDashedVertical } from "lucide-react";
-import { useShapes, shapeArea } from "../../state/shapes";
+import { useShapes, shapeArea, insideAllowed, INSIDE_MAX_AREA, type Inside } from "../../state/shapes";
 import { useMediaQuery, useSettings } from "../../state/settings";
 import { useUI, announce } from "../../state/ui";
 import { toast } from "../../state/toasts";
@@ -17,6 +17,8 @@ import { ShapeIcon } from "../icons";
 import { useSwatch } from "../hooks";
 import { useIsDark } from "../../state/settings";
 import { Literal } from "../Literal";
+import { Seg } from "./InfoViews";
+import { track } from "../../analytics";
 
 const AREA_UNITS = [
   { id: "m2", label: "m²", m2: 1 },
@@ -111,6 +113,7 @@ export default function DetailView({ id }: { id: string }) {
         </div>
 
         <Picture s={s} />
+        <InsideSwitch s={s} />
         <Compare s={s} shapes={shapes} area={area} />
 
         <div className="sec"><span>Shape</span></div>
@@ -332,6 +335,35 @@ function Picture({ s }: { s: Shape }) {
             {info.website && <a className="btn btn--sm" href={info.website} target="_blank" rel="noopener noreferrer"><Globe size={14} /> Website</a>}
           </div>
         </div>
+      )}
+    </div>
+  );
+}
+
+/** What to show inside the outline: nothing, or a picture of the real place. */
+function InsideSwitch({ s }: { s: Shape }) {
+  const units = useSettings((st) => st.units);
+  if (s.source.kind === "object" || s.source.kind === "exact") return null;
+  const allowed = insideAllowed(s);
+  const set = (v: Inside | "outline") => {
+    const inside = v === "outline" ? undefined : v;
+    if (inside === s.inside) return;
+    track("change_inside", { look: v });
+    useShapes.getState().update(s.id, { inside });
+  };
+  return (
+    <div className="srow">
+      <span>
+        Inside the shape
+        {!allowed && <small>Only for places under {formatArea(INSIDE_MAX_AREA, units)}</small>}
+      </span>
+      {allowed && (
+        <Seg
+          label="Inside the shape"
+          value={s.inside ?? "outline"}
+          options={[["outline", "Outline"], ["satellite", "Satellite"], ["map", "Map"]]}
+          onChange={set}
+        />
       )}
     </div>
   );

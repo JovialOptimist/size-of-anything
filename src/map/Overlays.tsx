@@ -6,17 +6,18 @@
 import { useEffect, useReducer, type WheelEvent as ReactWheelEvent } from "react";
 import { flushSync } from "react-dom";
 import { RotateCw, RotateCcw, Copy, Trash2, PanelLeftOpen } from "lucide-react";
-import { flyToPoint, getMap, getPad, shapePaint } from "./mapCore";
+import { flyToPoint, getMap, getPad, shapePaint, PICTURE_TINT } from "./mapCore";
 import { startMove, startRotate, useLive, rotateBy, getDragLocal } from "./interaction";
 import { setPinHover } from "./hover";
 import { pinAt, pinPoint, shapeBBox } from "./pins";
 import { shapeColor } from "./palette";
-import { useShapes, type Shape } from "../state/shapes";
+import { insideShown, useShapes, type Shape } from "../state/shapes";
 import { FILL_OPACITY, useIsDark, useSettings } from "../state/settings";
 import { useUI } from "../state/ui";
 import { ShapeIcon } from "../ui/icons";
 import { duplicateShape, deleteShape, openShape } from "../ui/actions";
 import { place, type LngLat } from "../geo/geometry";
+import { hasPicture } from "./contents";
 
 /**
  * Re-render in the same frame the map moves. MapLibre fires "move" inside its own
@@ -105,6 +106,7 @@ export default function Overlays() {
   const basemap = useSettings((s) => s.basemap);
   const showToolbar = useSettings((s) => s.showToolbar);
   const labels = useSettings((s) => s.labels);
+  const showMarkers = useSettings((s) => s.showMarkers);
   const fill = useSettings((s) => s.fill);
   const seenDragHint = useSettings((s) => s.seenDragHint);
   const isDark = useIsDark();
@@ -138,13 +140,15 @@ export default function Overlays() {
     .filter((i) => !i.hidden);
 
   const inView = (p: { x: number; y: number }) => p.x >= view.left && p.x <= view.right && p.y >= view.top && p.y <= view.bottom;
+  // With markers off, only the selected shape (and one being moved) keeps its pin: it's the handle.
+  const hasPin = (id: string) => showMarkers || id === selectedId || id === live.id;
 
   // Name tags: the selected shape first, then the rest; in "auto" mode skip tags that would overlap.
   const placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
   const order = [...items].sort((a, b) => Number(b.s.id === selectedId) - Number(a.s.id === selectedId));
   const showTag = new Set<string>();
   for (const it of order) {
-    if (labels === "off" || !inView(it.p)) continue;
+    if (labels === "off" || !inView(it.p) || !hasPin(it.s.id)) continue;
     const w = Math.min(160, it.s.name.length * 7 + 16);
     const r = { x0: it.p.x - w / 2, y0: it.p.y + 18, x1: it.p.x + w / 2, y1: it.p.y + 40 };
     if (labels === "auto" && placed.some((q) => r.x0 < q.x1 && r.x1 > q.x0 && r.y0 < q.y1 && r.y1 > q.y0)) continue;
@@ -197,7 +201,8 @@ export default function Overlays() {
     <div className="overlays" onWheel={forwardWheel} aria-hidden={mode !== "browse" ? true : undefined}>
       {dragPath && dragShape && (
         <svg className="drag-shape" width={W} height={H} aria-hidden="true" style={{ ["--c" as string]: shapeColor(dragShape.slot, darkMap) }}>
-          <path d={dragPath} className="drag-shape__fill" fillOpacity={dragPaint.fillOpacity} />
+          {/* A picture inside moves along on the map underneath: only its tint goes on top. */}
+          <path d={dragPath} className="drag-shape__fill" fillOpacity={hasPicture(dragShape.id) ? (insideShown(dragShape) === "map" ? PICTURE_TINT : 0) : dragPaint.fillOpacity} />
           {dragPaint.casingWidth > 0 && <path d={dragPath} className="drag-shape__line" style={{ stroke: dragPaint.casingColor }} strokeWidth={dragPaint.casingWidth} strokeOpacity={dragPaint.casingOpacity} />}
           <path d={dragPath} className="drag-shape__line" strokeWidth={dragPaint.lineWidth} />
         </svg>
@@ -209,6 +214,7 @@ export default function Overlays() {
           const spot = spots.get(s.id);
           return spot ? <Portal key={s.id} s={s} spot={spot} color={color} /> : null;
         }
+        if (!hasPin(s.id)) return null;
         return (
           <div key={s.id} className={`pin-wrap${selected ? " is-selected" : ""}`} style={{ transform: `translate(${p.x}px, ${p.y}px)`, ["--c" as string]: color }}>
             <button

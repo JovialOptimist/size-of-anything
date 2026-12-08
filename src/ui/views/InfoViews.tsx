@@ -61,6 +61,9 @@ export function SettingsBody() {
 
       <div className="sgroup-title">Shapes on the map</div>
       <div className="sgroup">
+        <Row title="Markers" sub={s.showMarkers ? "A pin on every shape" : "Only on the selected shape, to move it"}>
+          <Switch label="Markers" checked={s.showMarkers} onChange={set("showMarkers")} />
+        </Row>
         <Row title="Names"><Seg label="Names" value={s.labels} onChange={set("labels")} options={[["off", "Off"], ["auto", "Auto"], ["always", "Always"]]} /></Row>
         <Row title="Fill"><Seg label="Fill" value={s.fill} onChange={set("fill")} options={[["light", "Light"], ["medium", "Medium"], ["strong", "Strong"]]} /></Row>
         <Row title="Show shape toolbar" sub="A small toolbar floats above the selected shape, as well as its page">
