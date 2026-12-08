@@ -106,6 +106,7 @@ export default function Overlays() {
   const basemap = useSettings((s) => s.basemap);
   const showToolbar = useSettings((s) => s.showToolbar);
   const labels = useSettings((s) => s.labels);
+  const showMarkers = useSettings((s) => s.showMarkers);
   const fill = useSettings((s) => s.fill);
   const seenDragHint = useSettings((s) => s.seenDragHint);
   const isDark = useIsDark();
@@ -139,13 +140,15 @@ export default function Overlays() {
     .filter((i) => !i.hidden);
 
   const inView = (p: { x: number; y: number }) => p.x >= view.left && p.x <= view.right && p.y >= view.top && p.y <= view.bottom;
+  // With markers off, only the selected shape (and one being moved) keeps its pin: it's the handle.
+  const hasPin = (id: string) => showMarkers || id === selectedId || id === live.id;
 
   // Name tags: the selected shape first, then the rest; in "auto" mode skip tags that would overlap.
   const placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
   const order = [...items].sort((a, b) => Number(b.s.id === selectedId) - Number(a.s.id === selectedId));
   const showTag = new Set<string>();
   for (const it of order) {
-    if (labels === "off" || !inView(it.p)) continue;
+    if (labels === "off" || !inView(it.p) || !hasPin(it.s.id)) continue;
     const w = Math.min(160, it.s.name.length * 7 + 16);
     const r = { x0: it.p.x - w / 2, y0: it.p.y + 18, x1: it.p.x + w / 2, y1: it.p.y + 40 };
     if (labels === "auto" && placed.some((q) => r.x0 < q.x1 && r.x1 > q.x0 && r.y0 < q.y1 && r.y1 > q.y0)) continue;
@@ -211,6 +214,7 @@ export default function Overlays() {
           const spot = spots.get(s.id);
           return spot ? <Portal key={s.id} s={s} spot={spot} color={color} /> : null;
         }
+        if (!hasPin(s.id)) return null;
         return (
           <div key={s.id} className={`pin-wrap${selected ? " is-selected" : ""}`} style={{ transform: `translate(${p.x}px, ${p.y}px)`, ["--c" as string]: color }}>
             <button
