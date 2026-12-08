@@ -6,17 +6,18 @@
 import { useEffect, useReducer, type WheelEvent as ReactWheelEvent } from "react";
 import { flushSync } from "react-dom";
 import { RotateCw, RotateCcw, Copy, Trash2, PanelLeftOpen } from "lucide-react";
-import { flyToPoint, getMap, getPad, shapePaint } from "./mapCore";
+import { flyToPoint, getMap, getPad, shapePaint, PICTURE_TINT } from "./mapCore";
 import { startMove, startRotate, useLive, rotateBy, getDragLocal } from "./interaction";
 import { setPinHover } from "./hover";
 import { pinAt, pinPoint, shapeBBox } from "./pins";
 import { shapeColor } from "./palette";
-import { useShapes, type Shape } from "../state/shapes";
+import { insideShown, useShapes, type Shape } from "../state/shapes";
 import { FILL_OPACITY, useIsDark, useSettings } from "../state/settings";
 import { useUI } from "../state/ui";
 import { ShapeIcon } from "../ui/icons";
 import { duplicateShape, deleteShape, openShape } from "../ui/actions";
 import { place, type LngLat } from "../geo/geometry";
+import { hasPicture } from "./contents";
 
 /**
  * Re-render in the same frame the map moves. MapLibre fires "move" inside its own
@@ -197,7 +198,8 @@ export default function Overlays() {
     <div className="overlays" onWheel={forwardWheel} aria-hidden={mode !== "browse" ? true : undefined}>
       {dragPath && dragShape && (
         <svg className="drag-shape" width={W} height={H} aria-hidden="true" style={{ ["--c" as string]: shapeColor(dragShape.slot, darkMap) }}>
-          <path d={dragPath} className="drag-shape__fill" fillOpacity={dragPaint.fillOpacity} />
+          {/* A picture inside moves along on the map underneath: only its tint goes on top. */}
+          <path d={dragPath} className="drag-shape__fill" fillOpacity={hasPicture(dragShape.id) ? (insideShown(dragShape) === "map" ? PICTURE_TINT : 0) : dragPaint.fillOpacity} />
           {dragPaint.casingWidth > 0 && <path d={dragPath} className="drag-shape__line" style={{ stroke: dragPaint.casingColor }} strokeWidth={dragPaint.casingWidth} strokeOpacity={dragPaint.casingOpacity} />}
           <path d={dragPath} className="drag-shape__line" strokeWidth={dragPaint.lineWidth} />
         </svg>

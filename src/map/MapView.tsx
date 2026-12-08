@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { buildStyle, ensureLayers, setMapInstance, syncShapes, type LayerLook } from "./mapCore";
+import { buildStyle, ensureLayers, setMapInstance, syncShapes, SHAPE_LAYERS, type LayerLook } from "./mapCore";
 import { setDarkMapForDrag, startMove, useLive } from "./interaction";
 import { pinHover } from "./hover";
 import { useShapes } from "../state/shapes";
@@ -9,6 +9,7 @@ import { FILL_OPACITY, useIsDark, useSettings } from "../state/settings";
 import { useUI } from "../state/ui";
 import { mapClickHandler } from "./modeHandlers";
 import { openShape } from "../ui/actions";
+import { syncContents } from "./contents";
 
 
 export default function MapView({ onReady }: { onReady?: () => void }) {
@@ -51,6 +52,7 @@ export default function MapView({ onReady }: { onReady?: () => void }) {
         ensureLayers(m, lookRef.current);
         const st = useShapes.getState();
         syncShapes(st.shapes, st.selectedId, lookRef.current.darkMap);
+        syncContents(st.shapes, st.selectedId, lookRef.current.darkMap);
       });
       // The basemap references a few icons its sprite doesn't have; draw nothing instead of warning.
       m.on("styleimagemissing", (e) => {
@@ -85,8 +87,10 @@ export default function MapView({ onReady }: { onReady?: () => void }) {
   useEffect(() => {
     const m = mapRef.current;
     if (!m || !m.isStyleLoaded()) return;
-    for (const id of ["soa-fill", "soa-casing", "soa-line", "soa-preview-fill", "soa-preview-line", "soa-draw-fill", "soa-draw-line", "soa-draw-pts"]) if (m.getLayer(id)) m.removeLayer(id);
+    for (const id of SHAPE_LAYERS) if (m.getLayer(id)) m.removeLayer(id);
     ensureLayers(m, lookRef.current);
+    const st = useShapes.getState();
+    syncContents(st.shapes, st.selectedId, lookRef.current.darkMap);
   }, [fill]);
 
   useEffect(() => {
@@ -96,6 +100,7 @@ export default function MapView({ onReady }: { onReady?: () => void }) {
 
   useEffect(() => {
     syncShapes(shapes, selectedId, darkMap);
+    syncContents(shapes, selectedId, darkMap);
   }, [shapes, selectedId, darkMap]);
 
   return <div ref={el} className="map" role="region" aria-label="Map. Arrow keys pan, plus and minus zoom. Shapes are listed in the panel." />;

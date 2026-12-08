@@ -5,9 +5,9 @@
 import * as maplibregl from "maplibre-gl";
 import type { StyleSpecification, GeoJSONSource } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
-import { BASEMAPS, SATELLITE_TILES } from "../config";
+import { BASEMAPS, SATELLITE_ATTRIBUTION, SATELLITE_TILES } from "../config";
 import { shapeColor } from "./palette";
-import { placedGeometry, type Shape } from "../state/shapes";
+import { insideShown, placedGeometry, type Shape } from "../state/shapes";
 import type { AreaGeometry, LngLat } from "../geo/geometry";
 
 maplibregl.setWorkerUrl(workerUrl);
@@ -49,7 +49,7 @@ export async function buildStyle(basemap: "map" | "satellite", dark: boolean): P
   });
   return {
     ...base,
-    sources: { ...base.sources, satellite: { type: "raster", tiles: [SATELLITE_TILES], tileSize: 256, maxzoom: 19, attribution: "Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community" } },
+    sources: { ...base.sources, satellite: { type: "raster", tiles: [SATELLITE_TILES], tileSize: 256, maxzoom: 19, attribution: SATELLITE_ATTRIBUTION } },
     layers: [
       { id: "satellite", type: "raster", source: "satellite", paint: { "raster-saturation": -0.2, "raster-brightness-max": 0.92 } },
       ...labelLayers,
@@ -95,6 +95,12 @@ export function shapePaint(state: ShapeState, look: LayerLook) {
   };
 }
 
+/** Opacity of the shape-colored wash over a map-style picture inside a shape. */
+export const PICTURE_TINT = 0.16;
+
+/** Layers that draw shapes, for removing them when their look changes. */
+export const SHAPE_LAYERS = ["soa-fill", "soa-casing", "soa-line", "soa-pic-tint", "soa-pic-casing", "soa-pic-line", "soa-preview-fill", "soa-preview-line", "soa-draw-fill", "soa-draw-line", "soa-draw-pts"];
+
 export function ensureLayers(m: maplibregl.Map, look: LayerLook) {
   for (const id of ["soa-shapes", "soa-preview", "soa-draw"]) {
     if (!m.getSource(id)) m.addSource(id, { type: "geojson", data: EMPTY, tolerance: 0.375, promoteId: "id" });
@@ -113,6 +119,14 @@ export function ensureLayers(m: maplibregl.Map, look: LayerLook) {
   add({ id: "soa-casing", type: "line", source: "soa-shapes", paint: { "line-color": paint.resting.casingColor, "line-width": byState("casingWidth"), "line-opacity": unlessHidden(byState("casingOpacity")) }, layout: { "line-join": "round" } }, before);
   add({ id: "soa-line", type: "line", source: "soa-shapes", paint: { "line-color": ["get", "color"], "line-width": byState("lineWidth"), "line-opacity": unlessHidden(1) }, layout: { "line-join": "round" } }, before);
   if (hiddenId && m.getSource("soa-shapes")) m.setFeatureState({ source: "soa-shapes", id: hiddenId }, { hidden: true });
+  // Shapes with a picture of the real place inside (see contents.ts). The pictures sit above the
+  // basemap's labels, so a park moved onto a city isn't covered in that city's street names; these
+  // draw the outline again on top of them, and a light tint over map-style pictures so the moved
+  // place stands apart from the real map around it.
+  const pictured = (look: "satellite" | "map" | null): maplibregl.FilterSpecification => (look ? ["==", ["get", "pic"], look] : ["!=", ["get", "pic"], ""]);
+  add({ id: "soa-pic-tint", type: "fill", source: "soa-shapes", filter: pictured("map"), paint: { "fill-color": ["get", "color"], "fill-opacity": unlessHidden(PICTURE_TINT) } });
+  add({ id: "soa-pic-casing", type: "line", source: "soa-shapes", filter: pictured(null), paint: { "line-color": paint.resting.casingColor, "line-width": byState("casingWidth"), "line-opacity": unlessHidden(byState("casingOpacity")) }, layout: { "line-join": "round" } });
+  add({ id: "soa-pic-line", type: "line", source: "soa-shapes", filter: pictured(null), paint: { "line-color": ["get", "color"], "line-width": byState("lineWidth"), "line-opacity": unlessHidden(1) }, layout: { "line-join": "round" } });
   add({ id: "soa-preview-fill", type: "fill", source: "soa-preview", paint: { "fill-color": look.darkMap ? "#e8ebef" : "#1b2026", "fill-opacity": 0.1 } });
   add({ id: "soa-preview-line", type: "line", source: "soa-preview", paint: { "line-color": look.darkMap ? "#e8ebef" : "#1b2026", "line-width": 2.5, "line-dasharray": [2, 1.5] } });
   add({ id: "soa-draw-fill", type: "fill", source: "soa-draw", filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": "#888", "fill-opacity": 0.12 } });
@@ -121,7 +135,7 @@ export function ensureLayers(m: maplibregl.Map, look: LayerLook) {
 }
 
 function feature(s: Shape, geom: AreaGeometry, selected: boolean, darkMap: boolean): GeoJSON.Feature {
-  return { type: "Feature", id: undefined, geometry: geom as GeoJSON.Geometry, properties: { id: s.id, color: shapeColor(s.slot, darkMap), selected } };
+  return { type: "Feature", id: undefined, geometry: geom as GeoJSON.Geometry, properties: { id: s.id, color: shapeColor(s.slot, darkMap), selected, pic: insideShown(s) ?? "" } };
 }
 
 export function syncShapes(shapes: Shape[], selectedId: string | null, darkMap: boolean) {
