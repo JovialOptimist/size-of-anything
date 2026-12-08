@@ -189,7 +189,10 @@ const THRESHOLDS = [0, 0.00001, 0.0001, 0.0005, 0.001, 0.005];
  * Vatican City gets full detail and Russia gets the coarsest level.
  */
 function sizeThreshold([w, s, e, n]: [number, number, number, number]) {
-  const span = Math.max(n - s, (e - w) * Math.cos((((s + n) / 2) * Math.PI) / 180));
+  // A box wider than half the world almost always means the place crosses the 180° line
+  // (Fiji, Taveuni) and reports -180..180, which says nothing about its width: use its height.
+  const width = e - w > 180 ? 0 : (e - w) * Math.cos((((s + n) / 2) * Math.PI) / 180);
+  const span = Math.max(n - s, width);
   return THRESHOLDS.filter((t) => t <= span / 1000).pop() ?? 0;
 }
 
