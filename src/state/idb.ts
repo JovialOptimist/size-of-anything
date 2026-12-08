@@ -47,3 +47,30 @@ export async function idbSet(key: string, value: unknown): Promise<void> {
     }
   });
 }
+
+/** Delete every key that starts with `prefix` and matches `test`. Reads keys only, never the values. */
+export async function idbDeleteKeys(prefix: string, test: (key: string) => boolean): Promise<number> {
+  const db = await open();
+  if (!db) return 0;
+  return new Promise((resolve) => {
+    let deleted = 0;
+    try {
+      const tx = db.transaction(STORE, "readwrite");
+      const store = tx.objectStore(STORE);
+      const req = store.openKeyCursor(IDBKeyRange.bound(prefix, prefix + "￿"));
+      req.onsuccess = () => {
+        const cursor = req.result;
+        if (!cursor) return;
+        if (typeof cursor.key === "string" && test(cursor.key)) {
+          store.delete(cursor.key);
+          deleted++;
+        }
+        cursor.continue();
+      };
+      tx.oncomplete = () => resolve(deleted);
+      tx.onerror = tx.onabort = () => resolve(0);
+    } catch {
+      resolve(0);
+    }
+  });
+}
